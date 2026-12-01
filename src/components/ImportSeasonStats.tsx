@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { overall } from '../data/builders'
 import { applyShifts } from '../season/progression'
 import { useStore, useTeams } from '../store/useStore'
+import { Dropdown } from './Dropdown'
 import { Sheet } from './Sheet'
 import { Delta, PlayerAvatar } from './ui'
 
@@ -65,16 +66,18 @@ export function ImportSeasonStats({ open, onClose }: { open: boolean; onClose: (
             ) : (
               <>
                 <div className="mt-4 flex flex-wrap gap-3">
-                  <label className="text-sm text-slate-300"><span className="mb-1 block text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Career</span>
-                    <select value={session?.id ?? ''} onChange={(e) => { setSessionId(e.target.value); setYear(null) }} className="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-white">
-                      {sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                  </label>
-                  <label className="text-sm text-slate-300"><span className="mb-1 block text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Season</span>
-                    <select value={season?.year ?? ''} onChange={(e) => setYear(Number(e.target.value))} className="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-white">
-                      {[...seasons].reverse().map((s) => <option key={s.year} value={s.year}>{s.year}{s === session?.season ? ' (current)' : ''}</option>)}
-                    </select>
-                  </label>
+                  <div className="text-sm text-slate-300"><span className="mb-1 block text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Career</span>
+                    <Dropdown
+                      label="Career" value={session?.id ?? ''} onChange={(v) => { setSessionId(v); setYear(null) }}
+                      options={sessions.map((s) => ({ value: s.id, label: s.name }))}
+                    />
+                  </div>
+                  <div className="text-sm text-slate-300"><span className="mb-1 block text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Season</span>
+                    <Dropdown
+                      label="Season" value={String(season?.year ?? '')} onChange={(v) => setYear(Number(v))}
+                      options={[...seasons].reverse().map((s) => ({ value: String(s.year), label: `${s.year}${s === session?.season ? ' (current)' : ''}` }))}
+                    />
+                  </div>
                 </div>
 
                 {preview.rows.length === 0 ? (

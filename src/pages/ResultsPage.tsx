@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { FixtureRow, competitionName, useTeamMap } from '../components/season/shared'
+import { Dropdown } from '../components/Dropdown'
 import { paths } from '../routes'
 import { useViewedSeason } from '../store/useStore'
 
@@ -17,7 +18,6 @@ export function ResultsPage() {
   const all = useMemo(() => (season ? season.fixtures.filter((f) => season.results[f.id]).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)) : []), [season])
   const list = useMemo(() => all.filter((f) => (!comp || f.competitionId === comp) && (!team || f.homeId === team || f.awayId === team)), [all, comp, team])
   if (!season) return null
-  const sel = 'w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm sm:w-auto'
   const comps = season.competitions.filter((c) => all.some((f) => f.competitionId === c.id))
   const clubs = season.teamIds.map((id) => teams.get(id)).filter((t): t is NonNullable<typeof t> => !!t).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -27,14 +27,14 @@ export function ResultsPage() {
       <h2 className="font-display text-4xl tracking-wide">All results <span className="text-slate-500">{season.year}</span></h2>
       <p className="mb-4 text-sm text-slate-400">{all.length} matches played. Click a match for its summary and scorecards.</p>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <select value={comp} onChange={(e) => { setComp(e.target.value); setShown(PAGE) }} className={sel} aria-label="Filter by tournament">
-          <option value="">All tournaments</option>
-          {comps.map((c) => <option key={c.id} value={c.id}>{competitionName(c, teams)}</option>)}
-        </select>
-        <select value={team} onChange={(e) => { setTeam(e.target.value); setShown(PAGE) }} className={sel} aria-label="Filter by team">
-          <option value="">All teams</option>
-          {clubs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
+        <Dropdown
+          label="Filter by tournament" value={comp} onChange={(v) => { setComp(v); setShown(PAGE) }}
+          options={[{ value: '', label: 'All tournaments' }, ...comps.map((c) => ({ value: c.id, label: competitionName(c, teams) }))]}
+        />
+        <Dropdown
+          label="Filter by team" value={team} onChange={(v) => { setTeam(v); setShown(PAGE) }}
+          options={[{ value: '', label: 'All teams' }, ...clubs.map((t) => ({ value: t.id, label: t.name }))]}
+        />
         <span className="text-sm text-slate-500">{list.length} shown</span>
       </div>
       {list.length === 0

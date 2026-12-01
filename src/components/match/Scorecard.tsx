@@ -1,12 +1,46 @@
+import { useState } from 'react'
 import { REVIEWS_PER_INNINGS } from '../../engine/drs'
 import { ballSpeed } from '../../engine/speed'
 import type { Match } from '../../engine/match'
+import type { BatterLine } from '../../engine/types'
+import { Sheet } from '../Sheet'
 import { accentOf } from '../ui'
 import { TeamLogo } from '../season/Details'
 import { ClickAvatar } from './PlayerCard'
 import { useInningsPick } from './InningsPicker'
 import { inningsName } from './TestScoreboard'
-import { dismissalText, economy, oversText, runRate, strikeRate } from './format'
+import { battingBreakdown, dismissalText, economy, oversText, runRate, strikeRate } from './format'
+
+/** How a batsman's runs and balls faced broke down this innings — everything the ball-by-ball log already carries. */
+function BattingDetailsSheet({ b, name, log, onClose }: { b: BatterLine; name: string; log: Match['innings'][number]['log']; onClose: () => void }) {
+  const d = battingBreakdown(log, b.id)
+  const row = (label: string, n: number) => (
+    <tr className="border-t border-line/60"><td className="px-3 py-1.5 text-slate-300">{label}</td><td className="px-3 py-1.5 text-right font-semibold tabular-nums text-white">{n}</td></tr>
+  )
+  return (
+    <Sheet label={`${name}'s balls faced`} onClose={onClose} size="sm">
+      <div className="p-4">
+        <div className="mb-1 text-lg font-bold text-white">{name}</div>
+        <div className="mb-3 text-xs text-slate-400">{b.runs} off {b.balls} balls, {d.balls} faced (not counting wides)</div>
+        <table className="w-full text-sm">
+          <tbody>
+            {row('Dot balls', d.dots)}
+            {row('Singles (1s)', d.ones)}
+            {row('Twos', d.twos)}
+            {row('Threes', d.threes)}
+            {row('Fours', d.fours)}
+            {row('Sixes', d.sixes)}
+            <tr className="border-t border-line/60"><td className="px-3 py-1.5 text-slate-300">Boundaries (4s + 6s)</td><td className="px-3 py-1.5 text-right font-semibold tabular-nums text-white">{d.fours + d.sixes}</td></tr>
+            {row('Edges that beat the field', d.edges)}
+            {row('Played and missed', d.beaten)}
+            {row('Close shouts survived', d.survived)}
+          </tbody>
+        </table>
+        <button onClick={onClose} className="mt-4 w-full cursor-pointer rounded-lg border border-line py-2 text-sm font-semibold text-slate-300 hover:text-white">Close</button>
+      </div>
+    </Sheet>
+  )
+}
 
 export function Scorecard({ match }: { match: Match }) {
   // Opens on the innings in play, and moves on to the next one by itself until you choose otherwise
@@ -19,6 +53,7 @@ export function Scorecard({ match }: { match: Match }) {
   const live = idx === match.innings.length - 1 && !match.isOver && !inn.done
   const yetToBat = bat.xi.filter((p) => !inn.batters.some((b) => b.id === p.id))
   const th = 'px-2 py-1.5 text-right font-medium'
+  const [details, setDetails] = useState<BatterLine | null>(null)
 
   return (
     <div>
@@ -64,7 +99,7 @@ export function Scorecard({ match }: { match: Match }) {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-[11px] uppercase tracking-wider text-slate-500">
-            <tr><th className="px-2 py-1.5 text-left font-medium" style={{ color: accentOf(bat.team) }}>{bat.team.name} batting</th><th className={th}>R</th><th className={th}>B</th><th className={th}>4s</th><th className={th}>6s</th><th className={th}>SR</th></tr>
+            <tr><th className="px-2 py-1.5 text-left font-medium" style={{ color: accentOf(bat.team) }}>{bat.team.name} batting</th><th className={th}>R</th><th className={th}>B</th><th className={th}>4s</th><th className={th}>6s</th><th className={th}>SR</th><th className={th}></th></tr>
           </thead>
           <tbody>
             {inn.batters.map((b) => {
@@ -90,16 +125,24 @@ export function Scorecard({ match }: { match: Match }) {
                 <td className="px-2 text-right tabular-nums text-slate-300">{b.fours}</td>
                 <td className="px-2 text-right tabular-nums text-slate-300">{b.sixes}</td>
                 <td className="px-2 text-right tabular-nums text-slate-400">{strikeRate(b.runs, b.balls)}</td>
+                <td className="px-1 text-right">
+                  <button
+                    onClick={() => setDetails(b)} title="How his runs broke down" aria-label="How his runs broke down"
+                    className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-sm text-slate-500 hover:bg-white/10 hover:text-white"
+                  >
+                    📊
+                  </button>
+                </td>
               </tr>
               )
             })}
             <tr className="border-t border-line/60 text-slate-300">
               <td className="px-2 py-1.5">Extras <span className="text-[11px] text-slate-500">(w {inn.extras.wides}, nb {inn.extras.noballs}, b {inn.extras.byes}, lb {inn.extras.legByes})</span></td>
-              <td className="px-2 text-right tabular-nums" colSpan={5}>{extras}</td>
+              <td className="px-2 text-right tabular-nums" colSpan={6}>{extras}</td>
             </tr>
             <tr className="border-t border-line text-white">
               <td className="px-2 py-1.5 font-semibold">Total <span className="text-[11px] font-normal text-slate-500">({oversText(inn.legalBalls)} ov, RR {runRate(inn)})</span></td>
-              <td className="px-2 text-right font-semibold tabular-nums" colSpan={5}>{inn.runs}/{inn.wickets}</td>
+              <td className="px-2 text-right font-semibold tabular-nums" colSpan={6}>{inn.runs}/{inn.wickets}</td>
             </tr>
           </tbody>
         </table>
@@ -161,6 +204,7 @@ export function Scorecard({ match }: { match: Match }) {
           </tbody>
         </table>
       </div>
+      {details && <BattingDetailsSheet key={details.id} b={details} name={match.player(details.id).name} log={inn.log} onClose={() => setDetails(null)} />}
     </div>
   )
 }

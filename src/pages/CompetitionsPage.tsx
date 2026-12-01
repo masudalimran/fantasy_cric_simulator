@@ -6,6 +6,7 @@ import { TitlesButton } from '../components/season/TitlesButton'
 import { Link, useNavigate, useParams } from 'react-router'
 import { FixtureRow, PlayerCell, competitionColor, competitionName, usePlayerIndex, useTeamMap } from '../components/season/shared'
 import { TeamCrest } from '../components/ui'
+import { Dropdown } from '../components/Dropdown'
 import { TrophyArt, trophyOf } from '../components/match/TrophyArt'
 import { paths } from '../routes'
 import { formatDate } from '../season/dates'
@@ -274,11 +275,16 @@ export function CompetitionsPage() {
       <p className="mb-4 text-sm text-slate-400">Every tournament was founded by one team. Friendly series fill the gaps so everyone meets everyone.</p>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* phones: a drop-down; wide screens: the list stays beside the table */}
-        <select value={showAll ? 'all' : comp?.id ?? ''} onChange={(e) => navigate(paths.competition(e.target.value))} className="rounded-lg border border-line bg-panel px-3 py-2 text-sm lg:hidden" aria-label="Choose a tournament">
-          <option value="all">All tournaments</option>
-          <optgroup label="Tournaments">{tournaments.map((c) => <option key={c.id} value={c.id}>{competitionName(c, teams)}</option>)}</optgroup>
-          <optgroup label="Friendly series">{series.map((c) => <option key={c.id} value={c.id}>{competitionName(c, teams)}</option>)}</optgroup>
-        </select>
+        <div className="lg:hidden">
+          <Dropdown
+            label="Choose a tournament" value={showAll ? 'all' : comp?.id ?? ''} onChange={(v) => navigate(paths.competition(v))}
+            options={[
+              { value: 'all', label: 'All tournaments' },
+              ...tournaments.map((c) => ({ value: c.id, label: competitionName(c, teams), hint: 'Tournament' })),
+              ...series.map((c) => ({ value: c.id, label: competitionName(c, teams), hint: 'Series' })),
+            ]}
+          />
+        </div>
         <aside className="hidden space-y-1.5 lg:block lg:max-h-[calc(100vh-120px)] lg:overflow-y-auto lg:pr-1">
           <Link to={paths.competition('all')} className={`flex items-center gap-2.5 rounded-xl border px-2.5 py-2.5 transition ${showAll ? 'border-indigo-400 bg-indigo-500/15' : 'border-line bg-panel hover:border-slate-500'}`}>
             <span className="grid h-[34px] w-[34px] place-items-center rounded-lg bg-white/10 font-display text-lg text-white">ALL</span>

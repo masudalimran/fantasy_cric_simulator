@@ -1,6 +1,8 @@
 import { CALL_NAMES } from '../../data/callNames'
+import { edgeOf } from '../../engine/edges'
 import type { Match } from '../../engine/match'
-import type { BatterLine, BowlerLine, Innings } from '../../engine/types'
+import type { BallEvent, BatterLine, Innings, BowlerLine } from '../../engine/types'
+import { beatenDot } from './broadcast'
 
 /** What a player is called on a name plate: the first name (and for a name like "Monkey D. Luffy", the name after the initial). */
 export const firstName = (name: string) => { const p = name.trim().split(/\s+/); return p.length > 2 && /^[A-Z]\.?$/.test(p[1]) ? p[p.length - 1] : p[0] ?? name }
@@ -10,6 +12,40 @@ export const oversText = (legalBalls: number) => `${Math.floor(legalBalls / 6)}.
 export const strikeRate = (runs: number, balls: number) => (balls ? ((runs / balls) * 100).toFixed(1) : '-')
 export const economy = (b: BowlerLine) => (b.legalBalls ? ((b.runs / b.legalBalls) * 6).toFixed(1) : '-')
 export const runRate = (inn: Innings) => (inn.legalBalls ? ((inn.runs / inn.legalBalls) * 6).toFixed(2) : '0.00')
+
+export interface BattingBreakdown {
+  balls: number
+  dots: number
+  ones: number
+  twos: number
+  threes: number
+  fours: number
+  sixes: number
+  /** Played and missed: beat the bat, but not close enough to the stumps or edge for a replay. */
+  beaten: number
+  /** An edge that still went for runs or a boundary (a leading edge, a thick outside edge that beat the field...). */
+  edges: number
+  /** An appeal against him (lbw, caught behind) that the umpire turned down. */
+  survived: number
+}
+
+/** Every ball he faced this innings, broken down by what happened — everything the engine already tracks or can work out from the ball itself. */
+export function battingBreakdown(log: BallEvent[], playerId: string): BattingBreakdown {
+  const faced = log.filter((ev) => ev.strikerId === playerId && ev.extraType !== 'wide')
+  const out: BattingBreakdown = { balls: faced.length, dots: 0, ones: 0, twos: 0, threes: 0, fours: 0, sixes: 0, beaten: 0, edges: 0, survived: 0 }
+  for (const ev of faced) {
+    if (ev.runsBat === 0) out.dots++
+    else if (ev.runsBat === 1) out.ones++
+    else if (ev.runsBat === 2) out.twos++
+    else if (ev.runsBat === 3) out.threes++
+    else if (ev.runsBat === 4) out.fours++
+    else if (ev.runsBat === 6) out.sixes++
+    if (edgeOf(ev)) out.edges++
+    else if (beatenDot(ev)) out.beaten++
+    if (ev.appeal && !ev.appeal.out) out.survived++
+  }
+  return out
+}
 
 export function dismissalText(m: Match, b: BatterLine, inn: Innings): string {
   const d = b.dismissal

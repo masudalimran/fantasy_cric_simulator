@@ -252,6 +252,10 @@ You can see it everywhere:
 ### The match screen
 - A field with batsman, non-striker, bowler and fielders, a scoreboard with projected score, scorecard,
   commentary and a Stats tab (overview, wagon wheel, charts, partnerships, phases, overs, matchups, win chance).
+- **How a batsman's runs broke down** (a button on each batting row of the scorecard, `battingBreakdown` in
+  `components/match/format.ts`): dot balls, singles, twos, threes, fours, sixes, edges that beat the field, balls he
+  played and missed, and close shouts (lbw or caught-behind appeals) he survived — all worked out from the ball-by-ball
+  log the match already keeps, nothing new tracked.
 - **Aim your shot / line, length and pace** (Controls panel, two folded sections, shown only for the side(s) you run):
   - *Batting*: tap a part of the field on the wheel (Straight, Cover, Point, Third man, Behind, Fine leg, Square leg,
     Midwicket) and choose Ground or In the air, **or just drag across the field** (a short drag stays on the ground, a

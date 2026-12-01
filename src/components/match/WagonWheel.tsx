@@ -3,6 +3,7 @@ import { SECTORS, reachFactor } from '../../engine/shots'
 import { sectorRuns, wagonShots } from '../../engine/analysis'
 import type { Match } from '../../engine/match'
 import { InningsPicker, useInningsPick } from './InningsPicker'
+import { Dropdown } from '../Dropdown'
 
 const C = 130 // centre of the 260 x 260 drawing
 const R = 108 // boundary radius
@@ -39,13 +40,13 @@ export function WagonWheel({ match }: { match: Match }) {
   return (
     <div>
       <InningsPicker match={match} idx={idx} setIdx={setIdx} />
-      <label className="mb-3 flex items-center gap-2 text-sm text-slate-300">
+      <div className="mb-3 flex items-center gap-2 text-sm text-slate-300">
         <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Batsman</span>
-        <select value={selected} onChange={(e) => setWho(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm text-white">
-          <option value="all">Everyone ({bat.team.name})</option>
-          {batters.map((id) => <option key={id} value={id}>{match.player(id).name}</option>)}
-        </select>
-      </label>
+        <Dropdown
+          label="Batsman" value={selected} onChange={setWho}
+          options={[{ value: 'all', label: `Everyone (${bat.team.name})` }, ...batters.map((id) => ({ value: id, label: match.player(id).name }))]}
+        />
+      </div>
 
       {shots.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-slate-400">No scoring shots yet. Bowl a few balls.</p>

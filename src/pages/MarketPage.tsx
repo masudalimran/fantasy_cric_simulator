@@ -1,6 +1,7 @@
 import { AnimatePresence } from 'framer-motion'
 import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { Dropdown } from '../components/Dropdown'
 import { Sheet } from '../components/Sheet'
 import { TransferRow } from '../components/season/TransferRow'
 import { MarketConfirm, type Confirm } from '../components/season/MarketConfirm'
@@ -285,16 +286,20 @@ export function MarketPage() {
 
       {view !== 'transfers' && <div className="mb-3 grid grid-cols-2 gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name or anime" aria-label="Search players" className="col-span-2 rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm text-white placeholder:text-slate-500" />
-        <select value={role} onChange={(e) => setRole(e.target.value as typeof role)} className="rounded-lg border border-line bg-panel-2 px-2 py-2 text-sm text-white" aria-label="Filter by role">
-          <option value="all">All roles</option><option value="BAT">Batsmen</option><option value="BOWL">Bowlers</option><option value="AR">All-rounders</option><option value="WK">Keepers</option>
-        </select>
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="rounded-lg border border-line bg-panel-2 px-2 py-2 text-sm text-white" aria-label="Sort players">
-          <option value="rating">Best rated first</option><option value="price">Cheapest first</option><option value="name">Name A to Z</option>
-        </select>
-        <select value={series} onChange={(e) => setSeries(e.target.value)} className="col-span-2 rounded-lg border border-line bg-panel-2 px-2 py-2 text-sm text-white" aria-label="Filter by anime or game">
-          <option value="all">Any anime or game</option>
-          {seriesList.map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
+        <Dropdown
+          label="Filter by role" value={role} onChange={(v) => setRole(v as typeof role)}
+          options={[{ value: 'all', label: 'All roles' }, { value: 'BAT', label: 'Batsmen' }, { value: 'BOWL', label: 'Bowlers' }, { value: 'AR', label: 'All-rounders' }, { value: 'WK', label: 'Keepers' }]}
+        />
+        <Dropdown
+          label="Sort players" value={sortBy} onChange={(v) => setSortBy(v as typeof sortBy)}
+          options={[{ value: 'rating', label: 'Best rated first' }, { value: 'price', label: 'Cheapest first' }, { value: 'name', label: 'Name A to Z' }]}
+        />
+        <div className="col-span-2">
+          <Dropdown
+            label="Filter by anime or game" value={series} onChange={setSeries}
+            options={[{ value: 'all', label: 'Any anime or game' }, ...seriesList.map((x) => ({ value: x, label: x }))]}
+          />
+        </div>
       </div>}
 
       {view === 'unsigned' && (

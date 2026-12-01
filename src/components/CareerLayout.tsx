@@ -11,6 +11,7 @@ import { cpuCoachingMissing } from '../season/coaching'
 import { quickNudge } from '../season/club'
 import { daysBetween } from '../season/dates'
 import { useBaseTeamMap, useTeamMap } from './season/shared'
+import { Dropdown } from './Dropdown'
 import { TeamCrest } from './ui'
 import { LevelPlate, LevelUpPopup, useLevel } from './LevelBadge'
 import { OfferBanner } from './season/OfferBanner'
@@ -95,9 +96,12 @@ export function CareerLayout() {
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span className="rounded px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider" style={{ background: `${COLOR[diff]}26`, color: COLOR[diff] }}>{DIFFICULTIES[diff].label}</span>
             {canLookBack && !onStats && viewed.years.length > 1 && (
-              <select value={viewed.year ?? season.year} onChange={(e) => setViewYear(Number(e.target.value) === season.year ? null : Number(e.target.value))} className="rounded-lg border border-line bg-panel-2 px-2 py-1 text-xs font-semibold text-white" aria-label="Choose the year to look at">
-                {[...viewed.years].reverse().map((y) => <option key={y} value={y}>{y}{y === season.year ? ' (now)' : ''}</option>)}
-              </select>
+              <Dropdown
+                label="Choose the year to look at" small
+                value={String(viewed.year ?? season.year)}
+                onChange={(v) => setViewYear(Number(v) === season.year ? null : Number(v))}
+                options={[...viewed.years].reverse().map((y) => ({ value: String(y), label: `${y}${y === season.year ? ' (now)' : ''}` }))}
+              />
             )}
           </div>
         </div>
@@ -138,17 +142,15 @@ export function CareerLayout() {
             </div>
           </div>
           {canLookBack && !onStats && viewed.years.length > 1 && (
-            <label className="flex items-center gap-2 text-sm text-slate-300">
+            <div className="flex items-center gap-2 text-sm text-slate-300">
               <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400">Year</span>
-              <select
-                value={viewed.year ?? season.year}
-                onChange={(e) => setViewYear(Number(e.target.value) === season.year ? null : Number(e.target.value))}
-                className="cursor-pointer rounded-lg border border-line bg-panel-2 px-3 py-1.5 text-sm font-semibold text-white"
-                aria-label="Choose the year to look at"
-              >
-                {[...viewed.years].reverse().map((y) => <option key={y} value={y}>{y}{y === season.year ? ' (current)' : ''}</option>)}
-              </select>
-            </label>
+              <Dropdown
+                label="Choose the year to look at" small
+                value={String(viewed.year ?? season.year)}
+                onChange={(v) => setViewYear(Number(v) === season.year ? null : Number(v))}
+                options={[...viewed.years].reverse().map((y) => ({ value: String(y), label: `${y}${y === season.year ? ' (current)' : ''}` }))}
+              />
+            </div>
           )}
           <span className="rounded px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider" style={{ background: `${COLOR[diff]}26`, color: COLOR[diff] }} title="Chosen when the career started and fixed for the whole career">{DIFFICULTIES[diff].label} difficulty</span>
         </div>

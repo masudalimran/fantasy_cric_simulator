@@ -10,6 +10,7 @@ import { askVoice, cancelSpeech, setVoiceMode, setVoiceName, setVoiceSpeed, spea
 import { VOICE_ROLES, assignVoices, type VoiceRole } from '../../audio/speechText'
 import { animLevelOf, setAnimLevel, setAnimPrefs, setBroadcastView, setCaptions, setCharacterWeapons, setScoreBar, setSwipeAim, useAnimPrefs, useBroadcastView, useCaptions, useCharacterWeapons, useScoreBar, useSwipeAim, type AnimLevel, type AnimPrefs } from '../../prefs'
 import { DeliveryPad, ShotPad } from './AimPads'
+import { Dropdown } from '../Dropdown'
 
 type Auto = 0 | 1 | 2 | 4
 
@@ -250,10 +251,11 @@ export function ControlDeck({ match, act, auto, setAuto, mySide = null, spectati
               return (
                 <label key={role} className="flex items-center justify-between gap-2 text-[12px] font-semibold text-slate-200">
                   <span className="w-24 shrink-0">{{ host: 'Host', exp1: 'Expert 1', exp2: 'Expert 2', pbp: 'Commentator', colour: 'Co-commentator' }[role]}</span>
-                  <select value={voiceNames[role] ?? ''} onChange={(e) => setVoiceName(role, e.target.value || null)} className="min-w-0 flex-1 cursor-pointer rounded bg-slate-700 px-1.5 py-1 text-[12px] text-white">
-                    <option value="">Automatic{auto ? ` (${auto.name})` : ''}</option>
-                    {englishVoices.map((v) => <option key={v.name} value={v.name}>{v.name} ({v.lang})</option>)}
-                  </select>
+                  <Dropdown
+                    label={`Voice for the ${{ host: 'Host', exp1: 'Expert 1', exp2: 'Expert 2', pbp: 'Commentator', colour: 'Co-commentator' }[role]}`}
+                    value={voiceNames[role] ?? ''} onChange={(v) => setVoiceName(role, v || null)}
+                    options={[{ value: '', label: `Automatic${auto ? ` (${auto.name})` : ''}` }, ...englishVoices.map((v) => ({ value: v.name, label: v.name, hint: v.lang }))]}
+                  />
                 </label>
               )
             })}

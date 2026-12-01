@@ -23,6 +23,7 @@ A personal, non-commercial cricket simulator with anime and video-game character
 ## UI and wording rules
 - Say "Batsman", never "Batter". A session is called a "Career" in all UI text.
 - Buttons show a pointer cursor; buttons in a row are the same size with the same border. Mobile screens must not squeeze text (use one-line pills or sideways arrows).
+- **Never use the browser's own `<select>`, `confirm()`, `prompt()` or `alert()`.** Use `Dropdown` (`components/Dropdown.tsx`) for a pick-one list and `ConfirmDialog` (`components/ConfirmDialog.tsx`) for an "are you sure?" — both already match the game's look. Swept clean December 2026; check for new ones creeping back in when you touch a page with a filter, a picker or a confirmation.
 - Every page needs a real URL path. Squad/XI/order lives on the Squad page, not the Edit-team page.
 - Confirm before anything costs coins or is hard to undo. "Sim" means simulate one game; "Skip" means move time forward. The one main action on a screen glows.
 - Images come from the owner pasting URLs or dropping files; never bypass bot protection (Fandom/Cloudflare).

@@ -14,6 +14,8 @@ import { markSeen, useSeenSet } from '../tips'
 import { MarketOpens } from '../components/season/MarketOpens'
 import { MarketClosed } from '../components/season/MarketClosed'
 import { CoachPrompt, useCoachGate } from '../components/season/CoachGate'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Dropdown } from '../components/Dropdown'
 import { needsFocus } from '../season/coaching'
 import { TipBanner } from '../components/TipBanner'
 import { useMemo, useState } from 'react'
@@ -173,6 +175,7 @@ export function CalendarPage() {
   // set when a sim stops because it reached one of your own matches
   const [stopped, setStopped] = useState<Fixture | null>(null)
   const [rangeOpen, setRangeOpen] = useState(false)
+  const [confirmSkip, setConfirmSkip] = useState<{ date: string; mine: number } | null>(null)
   const [peek, setPeek] = useState<{ day?: string; until?: string } | null>(null) // the games of a day or a stretch of days being looked at
 
   const byDate = useMemo(() => {
@@ -224,10 +227,11 @@ export function CalendarPage() {
   // Skip to a day: every match up to and including it is played, in order, yours too (a match being played live is left alone).
   const pendingTo = (date: string) => season.fixtures.filter((f) => f.date <= date && !season.results[f.id] && f.homeId && f.awayId && f.id !== liveFixtureId)
   const canSkipTo = (date: string) => !liveFixtureId && date >= season.today && (date > season.today || pendingTo(date).length > 0) // (not while a match of yours is being played)
+  const runSkipTo = (date: string) => updateSeason((s) => simThrough(s, date, baseTeams, liveFixtureId))
   const skipTo = (date: string) => gate(() => {
     const mine = pendingTo(date).filter((f) => isMine(season, f)).length
-    if (mine > 0 && !window.confirm(`This also plays ${mine} of your own ${mine === 1 ? 'match' : 'matches'} for you. Skip anyway?`)) return
-    updateSeason((s) => simThrough(s, date, baseTeams, liveFixtureId))
+    if (mine > 0) { setConfirmSkip({ date, mine }); return }
+    runSkipTo(date)
   })
   const myNext = myNextFixture(season)
   const between = matchesBefore(season)
@@ -358,10 +362,10 @@ export function CalendarPage() {
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-line px-3.5 py-1.5 text-sm font-semibold text-slate-300 transition hover:border-indigo-400">Filter matches{(teamFilter || formatFilter) ? <span className="ml-1 rounded-full bg-amber-400 px-1.5 text-[11px] font-extrabold text-black">on</span> : null} <span className="text-slate-500 transition group-open:rotate-90">›</span></summary>
         <div className="mt-2 flex flex-wrap items-center gap-3">
         {myTeam && <button onClick={() => setParam('team', teamFilter === myTeam.id ? '' : myTeam.id)} className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${teamFilter === myTeam.id ? 'border-amber-400 bg-amber-400 text-black' : 'border-amber-400/60 text-amber-200 hover:bg-amber-400/10'}`}>My matches</button>}
-        <select value={teamFilter} onChange={(e) => setParam('team', e.target.value)} className="rounded-lg border border-line bg-panel px-3 py-2 text-sm">
-          <option value="">All teams</option>
-          {allTeams.filter((t) => season.teamIds.includes(t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
+        <Dropdown
+          label="Filter by team" small value={teamFilter} onChange={(v) => setParam('team', v)}
+          options={[{ value: '', label: 'All teams' }, ...allTeams.filter((t) => season.teamIds.includes(t.id)).map((t) => ({ value: t.id, label: t.name }))]}
+        />
         <div className="flex overflow-hidden rounded-full border border-line text-sm">
           {[['', 'All'], ['t20', 'T20'], ['odi', 'ODI'], ['test', 'Test']].map(([v, l]) => (
             <button key={v} onClick={() => setParam('format', v)} className={`px-4 py-1.5 transition ${formatFilter === v ? 'bg-indigo-500 text-white' : 'text-slate-400 hover:text-white'}`}>{l}</button>
@@ -448,6 +452,12 @@ export function CalendarPage() {
           </Sheet>
         )}
       </AnimatePresence>
+      <ConfirmDialog
+        open={!!confirmSkip} title="Skip ahead?" confirmLabel="Skip anyway"
+        onCancel={() => setConfirmSkip(null)} onConfirm={() => { if (confirmSkip) runSkipTo(confirmSkip.date); setConfirmSkip(null) }}
+      >
+        <p>This also plays {confirmSkip?.mine} of your own {confirmSkip?.mine === 1 ? 'match' : 'matches'} for you. Skip anyway?</p>
+      </ConfirmDialog>
     </div>
   )
 }

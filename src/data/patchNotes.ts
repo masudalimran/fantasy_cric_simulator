@@ -28,6 +28,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-ball-breakdown-and-custom-dropdowns',
+    date: '2026-12-01',
+    title: 'A breakdown of every ball a batsman faced, and tidier menus',
+    tagline: "A new button on the scorecard shows how his runs broke down, and every drop-down in the game now matches the game's own look.",
+    color: '#38bdf8',
+    items: [
+      { icon: '📊', title: "See how a batsman's innings broke down", text: 'A new button on the scorecard next to every batsman opens a breakdown: dot balls, singles, twos, threes, fours, sixes, edges that beat the field, balls he played and missed, and close shouts he survived.' },
+      { icon: '🎛️', title: 'Every drop-down now matches the game', text: "Every menu that used to look like a plain browser drop-down (team and tournament filters, the year switcher, voice pickers, the team editor and more) now opens and looks the same as the rest of the game." },
+    ],
+  },
+  {
     id: '2026-12-fix-any-image-tools',
     date: '2026-12-01',
     title: 'Fixed: adding an image could get lost, plus two new helpers',

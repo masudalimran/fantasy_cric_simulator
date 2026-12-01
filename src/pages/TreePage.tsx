@@ -1,6 +1,7 @@
 import { AnimatePresence } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Sheet } from '../components/Sheet'
 import { useLevel } from '../components/LevelBadge'
 import { BRANCHES, canTake, COST, MAX_LEVEL, NODE_BY_ID, NODES, TERM_GLOSSARY, type TreeNode } from '../data/passiveTree'
@@ -22,6 +23,7 @@ export function TreePage() {
   const [open, setOpen] = useState<TreeNode | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [glossary, setGlossary] = useState(false)
+  const [confirmRespec, setConfirmRespec] = useState(false)
   const perks = season?.market?.club?.perks ?? []
   const taken = useMemo(() => new Set(perks), [perks])
   if (!season || !lv) return <p className="text-slate-300">Start a career to grow your tree.</p>
@@ -32,7 +34,6 @@ export function TreePage() {
   const remove = (node: TreeNode) => { const out = dropPerk(season, node.id); say(out.error); if (!out.error) updateSeason(() => out.season) }
   const cost = respecCost(season)
   const doRespec = () => {
-    if (perks.length === 0 || !window.confirm(cost === 0 ? 'Take back every perk? This first reset is free.' : `Take back every perk for ${cost} coins?`)) return
     const out = respec(season)
     say(out.error)
     if (!out.error) updateSeason(() => out.season)
@@ -54,7 +55,7 @@ export function TreePage() {
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/40" aria-label="Progress to the next level"><div className="h-full rounded-full bg-violet-400" style={{ width: `${lv.pct * 100}%` }} /></div>
         <p className="mt-1.5 text-[11px] leading-snug text-slate-400">{lv.maxed ? 'Top level reached.' : `${lv.into} / ${lv.need} XP to level ${lv.level + 1}.`} You earn XP from matches played (20), wins (30 more), finished seasons (150) and building your club. Perks belong to a role: whoever plays it in your XI gets the benefit. Extra points at levels 10, 20, 30, 40, 50 and 60.</p>
         <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
-          <button disabled={perks.length === 0} className="cursor-pointer rounded-full border border-line px-3 py-1.5 text-slate-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={doRespec}>Reset perks{cost > 0 ? ` · ${cost}` : ' · free once'}</button>
+          <button disabled={perks.length === 0} className="cursor-pointer rounded-full border border-line px-3 py-1.5 text-slate-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => setConfirmRespec(true)}>Reset perks{cost > 0 ? ` · ${cost}` : ' · free once'}</button>
           <button className="cursor-pointer rounded-full border border-line px-3 py-1.5 text-slate-200" onClick={() => setGlossary(true)}>What these words mean</button>
           <Link to={paths.club} className="cursor-pointer rounded-full border border-line px-3 py-1.5 text-sky-300">Club ›</Link>
         </div>
@@ -137,6 +138,12 @@ export function TreePage() {
           </Sheet>
         )}
       </AnimatePresence>
+      <ConfirmDialog
+        open={confirmRespec} title="Reset perks?" confirmLabel={cost === 0 ? 'Reset (free)' : `Reset for ${cost} coins`}
+        onCancel={() => setConfirmRespec(false)} onConfirm={() => { setConfirmRespec(false); doRespec() }}
+      >
+        <p>{cost === 0 ? 'Take back every perk? This first reset is free.' : `Take back every perk for ${cost} coins?`}</p>
+      </ConfirmDialog>
     </div>
   )
 }

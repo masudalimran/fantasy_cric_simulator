@@ -268,7 +268,6 @@ export function StatsPage() {
   }
 
   const tournaments = season.competitions.filter((c) => c.kind !== 'series')
-  const sel = 'rounded-lg border border-line bg-panel px-3 py-2 text-sm'
 
   return (
     <div>
@@ -281,10 +280,10 @@ export function StatsPage() {
           {TABS.map((t) => <button key={t.id} onClick={() => set('tab', t.id === 'batting' ? '' : t.id)} className={`rounded-xl px-4 py-2.5 transition md:rounded-none md:py-1.5 ${tab === t.id ? 'bg-indigo-500 text-white' : 'bg-white/5 text-slate-300 hover:text-white md:bg-transparent md:text-slate-400'}`}>{t.label}</button>)}
         </div>
         <div className="w-44"><Dropdown label="Which seasons" value={lifetime ? 'all' : String(yParam)} onChange={(v) => set('y', v === 'all' ? '' : v)} options={[{ value: 'all', label: 'Lifetime' }, ...[...years].reverse().map((y) => ({ value: String(y), label: y === currentYear ? `${y} (now)` : String(y) }))]} /></div>
-        <select value={competitionId} onChange={(e) => set('scope', e.target.value)} className={sel}>
-          <option value="">Whole season</option>
-          {tournaments.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        <Dropdown
+          label="Which competition" value={competitionId} onChange={(v) => set('scope', v)}
+          options={[{ value: '', label: 'Whole season' }, ...tournaments.map((c) => ({ value: c.id, label: c.name }))]}
+        />
         <div className="flex overflow-hidden rounded-full border border-line text-sm">
           {[['', 'All'], ['t20', 'T20'], ['odi', 'ODI'], ['test', 'Test']].map(([v, l]) => <button key={v} onClick={() => set('format', v)} className={`px-4 py-1.5 transition ${format === v ? 'bg-indigo-500 text-white' : 'text-slate-400 hover:text-white'}`}>{l}</button>)}
         </div>

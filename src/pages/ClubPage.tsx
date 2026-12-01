@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { overall } from '../data/builders'
 import { COACH_BY_ID } from '../data/coaches'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dropdown } from '../components/Dropdown'
 import { PlayerAvatar, RatingBadge } from '../components/ui'
 import { useTeamMap } from '../components/season/shared'
@@ -103,8 +104,12 @@ export function ClubPage() {
   if (camps < campsAllowed(club) && spendableNow >= campPrice(camps, scale)) todo.push({ icon: '🏋️', text: 'A training camp place is free this year' })
   if (live0(club, season.today) < programmeSlots(club) && spendableNow >= programmePrice(squad[0] ?? ({} as Player), scale) && squad.length > 0) todo.push({ icon: '🎯', text: 'A specialist programme slot is free' })
 
-  const run = (text: string, fn: (s: Season) => Result, after?: () => void) => {
-    if (!window.confirm(text)) return
+  const [confirmAction, setConfirmAction] = useState<{ text: string; fn: (s: Season) => Result; after?: () => void } | null>(null)
+  const run = (text: string, fn: (s: Season) => Result, after?: () => void) => setConfirmAction({ text, fn, after })
+  const doConfirm = () => {
+    if (!confirmAction) return
+    const { fn, after } = confirmAction
+    setConfirmAction(null)
     const out = fn(season)
     if (out.error) { setNote({ text: out.error, good: false }); return }
     updateSeason(() => out.season)
@@ -262,6 +267,9 @@ export function ClubPage() {
       </Section>
 
       <p className="mt-4 px-1 text-[11px] leading-snug text-slate-500">Your wage bill is about {Math.round(bill)} coins, so prices are ×{scale.toFixed(2)}. Academy prospects cost {Math.round(ACADEMY_SHARE * 100)}% of their price. {upkeep.length > 0 && <>Yearly costs: {upkeep.map(([n, v]) => `${n} ${v}`).join(', ')}.</>}</p>
+      <ConfirmDialog open={!!confirmAction} title="Confirm" confirmLabel="Yes, do it" onCancel={() => setConfirmAction(null)} onConfirm={doConfirm}>
+        <p>{confirmAction?.text}</p>
+      </ConfirmDialog>
     </div>
   )
 }

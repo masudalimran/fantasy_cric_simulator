@@ -7,6 +7,7 @@ import { keeperIn, validateSquad } from '../data/squad'
 import { ALL_TRAITS } from '../data/traits'
 import { useStore, useTeams } from '../store/useStore'
 import type { BowlType, Player, Role, Team, Trait } from '../types'
+import { Dropdown } from './Dropdown'
 import { GENERIC_EMBLEMS } from './emblems'
 import { isUsableUrl, ImageUrlField } from './ImageUrlField'
 import { PlayerAvatar, RatingBadge, ROLE_LABEL, TeamCrest } from './ui'
@@ -98,9 +99,7 @@ function PlayerEditor({
           placeholder="Player name"
           className="min-w-32 flex-1 rounded-md border border-line bg-panel-2 px-2 py-1.5 text-sm outline-none focus:border-indigo-400"
         />
-        <select value={player.role} onChange={(e) => regen(e.target.value as Role, ovr)} className="rounded-md border border-line bg-panel-2 px-2 py-1.5 text-sm">
-          {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-        </select>
+        <Dropdown label="Role" small value={player.role} onChange={(v) => regen(v as Role, ovr)} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
         <label className="flex items-center gap-2 text-xs text-slate-400" title="Drag to auto-fill all attributes from one rating">
           Level
           <input type="range" min={20} max={95} value={ovr} onChange={(e) => regen(player.role, +e.target.value)} className="w-28" />
@@ -118,23 +117,19 @@ function PlayerEditor({
             <Slider label="Power" value={player.batting.power} onChange={(v) => setBat('power', v)} />
             <Slider label="Temperament" value={player.batting.temperament} onChange={(v) => setBat('temperament', v)} />
             <Slider label="Running" value={player.batting.running} onChange={(v) => setBat('running', v)} />
-            <label className="flex items-center gap-2 pt-1 text-xs text-slate-400">
-              <span className="w-24">Batting hand</span>
-              <select value={player.hand} onChange={(e) => onChange({ ...player, hand: e.target.value as 'R' | 'L' })} className="rounded border border-line bg-panel-2 px-2 py-1">
-                <option value="R">Right</option><option value="L">Left</option>
-              </select>
-            </label>
+            <div className="flex items-center gap-2 pt-1 text-xs text-slate-400">
+              <span className="w-24 shrink-0">Batting hand</span>
+              <Dropdown label="Batting hand" small value={player.hand} onChange={(v) => onChange({ ...player, hand: v as 'R' | 'L' })} options={[{ value: 'R', label: 'Right' }, { value: 'L', label: 'Left' }]} />
+            </div>
           </div>
           <div className="space-y-1.5">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Bowling & fielding</div>
             {player.bowling ? (
               <>
-                <label className="flex items-center gap-2 text-xs text-slate-400">
-                  <span className="w-24">Type</span>
-                  <select value={player.bowling.type} onChange={(e) => setBowl({ type: e.target.value as BowlType })} className="rounded border border-line bg-panel-2 px-2 py-1">
-                    {BOWL_TYPES.map((t) => <option key={t}>{t}</option>)}
-                  </select>
-                </label>
+                <div className="flex items-center gap-2 text-xs text-slate-400">
+                  <span className="w-24 shrink-0">Type</span>
+                  <Dropdown label="Bowling type" small value={player.bowling.type} onChange={(v) => setBowl({ type: v as BowlType })} options={BOWL_TYPES.map((t) => ({ value: t, label: t }))} />
+                </div>
                 <Slider label="Accuracy" value={player.bowling.accuracy} onChange={(v) => setBowl({ accuracy: v })} />
                 <Slider label="Variation" value={player.bowling.variation} onChange={(v) => setBowl({ variation: v })} />
                 <Slider label="Stamina" value={player.bowling.stamina} onChange={(v) => setBowl({ stamina: v })} />
