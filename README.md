@@ -30,7 +30,8 @@ Deployed on Netlify (`netlify.toml` sets the build and the single-page-app redir
 - **Fix a missing image on any team**: if a player's portrait fails to load, a small camera button appears on it
   wherever it's shown (Team page, Squad, a career's team page). Tapping it opens a small "paste an image URL" card —
   this works on any team, not just your own, but only ever changes that one player's `imageUrl` (`setPlayerImage` in
-  `src/store/useStore.ts`); nothing else about another team can be edited this way.
+  `src/store/useStore.ts`); nothing else about another team can be edited this way. The card also has a copy button
+  for his name and a search button that opens a Google Images search for him in your browser.
 - **Team strength tiers** (`TIER` in `src/data/teams/index.ts`): Universe 7 Warriors, Grand Line Pirates and Assassin
   Brotherhood are the top tier (they win about 85% of their matches against the whole field), Hidden Leaf Shinobi,
   Demon Slayer Corps and Soul Reapers the middle, and the rest run from decent (about 60%) down to weak (under 20%).

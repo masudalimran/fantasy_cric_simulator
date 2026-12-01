@@ -178,7 +178,7 @@ export function TeamView({ id }: { id: string }) {
       >
         <p><b>{team.name}</b> and its whole squad will be removed. This can't be undone.</p>
       </ConfirmDialog>
-      {fixImage && <FixImageSheet teamId={team.id} player={fixImage} onClose={() => setFixImage(null)} />}
+      {fixImage && <FixImageSheet key={fixImage.id} teamId={team.id} player={fixImage} onClose={() => setFixImage(null)} />}
     </div>
   )
 }

@@ -169,7 +169,7 @@ export function CareerTeamPage() {
           ? <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-slate-400">{team.name} haven't played a match {isCurrent ? 'yet this season' : `in ${season.year}`}.</p>
           : <div className="grid gap-2 lg:grid-cols-2">{played.map((f) => <FixtureRow key={f.id} season={season} fixture={f} teams={teams} showDate showCompetition perspective={team.id} />)}</div>}
       </section>
-      {fixImage && <FixImageSheet teamId={team.id} player={fixImage} onClose={() => setFixImage(null)} />}
+      {fixImage && <FixImageSheet key={fixImage.id} teamId={team.id} player={fixImage} onClose={() => setFixImage(null)} />}
     </div>
   )
 }

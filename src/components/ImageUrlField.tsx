@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { playerImage } from '../data/images'
 import { useStore } from '../store/useStore'
 import type { Player } from '../types'
@@ -11,6 +11,8 @@ export function ImageUrlField({ player, onChange }: { player: Player; onChange: 
   const [text, setText] = useState(player.imageUrl ?? '')
   const [status, setStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle')
   const url = text.trim()
+  const latest = useRef(url)
+  latest.current = url
 
   // Push the pasted URL up once typing settles.
   useEffect(() => {
@@ -21,6 +23,9 @@ export function ImageUrlField({ player, onChange }: { player: Player; onChange: 
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url])
+  // If the field closes (e.g. "Done" tapped right after pasting) before the debounce above fires,
+  // flush whatever was last typed so it's never silently lost.
+  useEffect(() => () => { const next = latest.current || undefined; if (next !== player.imageUrl) onChange(next) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setStatus(url && isUsableUrl(url) ? 'loading' : 'idle')
   }, [url])
@@ -64,10 +69,33 @@ export function ImageUrlField({ player, onChange }: { player: Player; onChange: 
  */
 export function FixImageSheet({ teamId, player, onClose, onSaved }: { teamId: string; player: Player; onClose: () => void; onSaved?: (url: string | undefined) => void }) {
   const setPlayerImage = useStore((s) => s.setPlayerImage)
+  const [copied, setCopied] = useState(false)
+  const copyName = () => {
+    navigator.clipboard?.writeText(player.name).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })
+  }
+  const findImage = () => {
+    window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${player.name} character`)}`, '_blank', 'noopener,noreferrer')
+  }
   return (
     <Sheet label={`Add an image for ${player.name}`} onClose={onClose} size="sm">
       <div className="p-4">
-        <div className="mb-3 text-lg font-bold text-white">Add an image for {player.name}</div>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="text-lg font-bold text-white">Add an image for {player.name}</div>
+          <div className="flex shrink-0 gap-1.5">
+            <button
+              onClick={copyName} title="Copy his name" aria-label="Copy his name"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-line text-slate-300 hover:border-slate-500 hover:text-white"
+            >
+              {copied ? '✅' : '📋'}
+            </button>
+            <button
+              onClick={findImage} title="Search Google Images for him" aria-label="Search Google Images for him"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-line text-slate-300 hover:border-slate-500 hover:text-white"
+            >
+              🔎
+            </button>
+          </div>
+        </div>
         <ImageUrlField player={player} onChange={(url) => { setPlayerImage(teamId, player.id, url); onSaved?.(url) }} />
         <button onClick={onClose} className="mt-4 w-full cursor-pointer rounded-lg border border-line py-2 text-sm font-semibold text-slate-300 hover:text-white">Done</button>
       </div>

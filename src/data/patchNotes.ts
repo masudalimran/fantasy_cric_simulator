@@ -28,6 +28,18 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-fix-any-image-tools',
+    date: '2026-12-01',
+    title: 'Fixed: adding an image could get lost, plus two new helpers',
+    tagline: 'Pasting an image and tapping Done right away now always saves it, and finding one is easier.',
+    color: '#818cf8',
+    items: [
+      { icon: '🐛', title: 'Pasting an image and closing right away now saves it', text: "If you pasted an image URL and tapped Done immediately, the game could sometimes forget it. That's fixed — it's saved the moment you close the card." },
+      { icon: '📋', title: 'Copy his name', text: "A copy button on the \"add an image\" card copies the player's name, ready to paste into a search." },
+      { icon: '🔎', title: 'Find an image', text: 'A search button on the same card opens a Google Images search for him in your browser.' },
+    ],
+  },
+  {
     id: '2026-12-fix-any-image',
     date: '2026-12-01',
     title: 'Add a missing player image, on any team',

@@ -405,7 +405,7 @@ export function SquadView({ id, session = false }: { id: string; session?: boole
       )}
       {fixImage && (
         <FixImageSheet
-          teamId={team.id} player={fixImage} onClose={() => setFixImage(null)}
+          key={fixImage.id} teamId={team.id} player={fixImage} onClose={() => setFixImage(null)}
           onSaved={(url) => { setPlayers((list) => list.map((p) => (p.id === fixImage.id ? { ...p, imageUrl: url } : p))); setFixImage((f) => (f ? { ...f, imageUrl: url } : f)) }}
         />
       )}
