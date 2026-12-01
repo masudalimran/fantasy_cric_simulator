@@ -27,6 +27,10 @@ Deployed on Netlify (`netlify.toml` sets the build and the single-page-app redir
   longer offered, but a saved career that already uses one keeps it. You can edit any team or player (changes are saved
   here, with a confirmed "Reset to default") or create your own team. Images are pasted as URLs; team logos and player
   portraits fall back to initials.
+- **Fix a missing image on any team**: if a player's portrait fails to load, a small camera button appears on it
+  wherever it's shown (Team page, Squad, a career's team page). Tapping it opens a small "paste an image URL" card —
+  this works on any team, not just your own, but only ever changes that one player's `imageUrl` (`setPlayerImage` in
+  `src/store/useStore.ts`); nothing else about another team can be edited this way.
 - **Team strength tiers** (`TIER` in `src/data/teams/index.ts`): Universe 7 Warriors, Grand Line Pirates and Assassin
   Brotherhood are the top tier (they win about 85% of their matches against the whole field), Hidden Leaf Shinobi,
   Demon Slayer Corps and Soul Reapers the middle, and the rest run from decent (about 60%) down to weak (under 20%).
@@ -80,6 +84,13 @@ Rules of a career:
 - Seasons run strictly year to year.
 - **Deleting a career** asks you to type `DELETE` (exactly, in capitals) before the Delete career button turns on, because it can't be undone (`ConfirmDialog` has a `typeToConfirm` option for this).
 - A career can't be duplicated (that would allow save-scumming).
+- **New teams join the league over time** (`src/season/newTeams.ts`): starting the first time you start a new season,
+  up to two brand-new anime teams can form each year, for the first ten years of a career (so up to 20 new teams by
+  year 10). Each is built from the youth pool's unsigned players, picking one whole franchise (a show with enough
+  spare players) so a new team's squad feels like it belongs together, and never from a show or a player already on
+  a team. Once a career has grown its full 20 teams, or there's no show left with enough free players, the league
+  stops growing. These story teams are scoped to the career that grew them — they don't appear when starting a
+  different career or browsing all teams.
 
 ### Standings
 A win is worth 2 points and a tie 1. Every table (a tournament's league or group table, a series, and the team tables on

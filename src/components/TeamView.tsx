@@ -7,6 +7,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { describeChanges, keeperIn } from '../data/squad'
 import { defaultTeam, useStore, useTeams } from '../store/useStore'
 import type { Player, Team } from '../types'
+import { FixImageSheet } from './ImageUrlField'
 import { accentOf, FormBar, PlayerAvatar, RatingBadge, ROLE_LABEL, bowlLabel, StatBar, TeamBackdrop, TeamCrest, tierOf } from './ui'
 import { usePlayerForm } from './season/shared'
 import { useViewedSeason } from '../store/useStore'
@@ -53,7 +54,7 @@ function PlayerDetail({ player, team }: { player: Player; team: Team }) {
   )
 }
 
-function PlayerRow({ player, team, pos }: { player: Player; team: Team; pos?: number }) {
+function PlayerRow({ player, team, pos, onFixImage }: { player: Player; team: Team; pos?: number; onFixImage: () => void }) {
   const [open, setOpen] = useState(false)
   const formOf = usePlayerForm()
   const { season } = useViewedSeason()
@@ -65,7 +66,7 @@ function PlayerRow({ player, team, pos }: { player: Player; team: Team; pos?: nu
     <div className="overflow-hidden rounded-xl border border-line bg-panel">
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 p-3 text-left transition hover:bg-white/5">
         <span className="w-5 text-center font-display text-xl text-slate-600">{pos ?? ''}</span>
-        <PlayerAvatar profile player={player} team={team} />
+        <PlayerAvatar profile player={player} team={team} onFixImage={onFixImage} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold text-white">
             {player.name}
@@ -91,6 +92,7 @@ export function TeamView({ id }: { id: string }) {
   const reset = useStore((s) => s.resetTeam)
   const navigate = useNavigate()
   const [confirm, setConfirm] = useState<'reset' | 'delete' | null>(null)
+  const [fixImage, setFixImage] = useState<Player | null>(null)
   const del = useStore((s) => s.deleteCustomTeam)
   const team = teams.find((t) => t.id === id)
   if (!team)
@@ -152,11 +154,11 @@ export function TeamView({ id }: { id: string }) {
       <div className="mt-8 grid gap-8 lg:grid-cols-[3fr_2fr]">
         <section>
           <h2 className="mb-3 font-display text-3xl tracking-wide">Playing XI <span className="text-sm font-sans text-slate-500">in batting order</span></h2>
-          <div className="space-y-2">{xi.map((p, i) => <PlayerRow key={p.id} player={p} team={team} pos={i + 1} />)}</div>
+          <div className="space-y-2">{xi.map((p, i) => <PlayerRow key={p.id} player={p} team={team} pos={i + 1} onFixImage={() => setFixImage(p)} />)}</div>
         </section>
         <section>
           <h2 className="mb-3 font-display text-3xl tracking-wide">Bench</h2>
-          <div className="space-y-2">{bench.map((p) => <PlayerRow key={p.id} player={p} team={team} />)}</div>
+          <div className="space-y-2">{bench.map((p) => <PlayerRow key={p.id} player={p} team={team} onFixImage={() => setFixImage(p)} />)}</div>
         </section>
       </div>
 
@@ -176,6 +178,7 @@ export function TeamView({ id }: { id: string }) {
       >
         <p><b>{team.name}</b> and its whole squad will be removed. This can't be undone.</p>
       </ConfirmDialog>
+      {fixImage && <FixImageSheet teamId={team.id} player={fixImage} onClose={() => setFixImage(null)} />}
     </div>
   )
 }

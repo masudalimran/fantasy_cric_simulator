@@ -132,6 +132,7 @@ interface State {
   discardLive: () => void
   /** Saves a custom team, or an edit of a built-in team. */
   saveTeam: (team: Team) => void
+  setPlayerImage: (teamId: string, playerId: string, imageUrl: string | undefined) => void
   deleteCustomTeam: (id: string) => void
   /** Drops the user's edits to a built-in team, restoring the default. */
   resetTeam: (id: string) => void
@@ -276,6 +277,20 @@ export const useStore = create<State>()(
       discardLive: () => set({ liveMatch: null }),
       saveTeam: (team) =>
         set((s) => {
+          if (!team.isCustom) return { overrides: { ...s.overrides, [team.id]: team } }
+          return {
+            customTeams: s.customTeams.some((t) => t.id === team.id)
+              ? s.customTeams.map((t) => (t.id === team.id ? team : t))
+              : [...s.customTeams, team],
+          }
+        }),
+      // Lets anyone paste an image for any team's player — the one field a non-owned team may change. The patched
+      // team is built from its current resolved state, so nothing else about that team can ever be touched.
+      setPlayerImage: (teamId, playerId, imageUrl) =>
+        set((s) => {
+          const current = resolveTeams(s.customTeams, s.overrides, legacyIdsOf(s.sessions)).find((t) => t.id === teamId)
+          if (!current) return s
+          const team: Team = { ...current, players: current.players.map((p) => (p.id === playerId ? { ...p, imageUrl } : p)) }
           if (!team.isCustom) return { overrides: { ...s.overrides, [team.id]: team } }
           return {
             customTeams: s.customTeams.some((t) => t.id === team.id)

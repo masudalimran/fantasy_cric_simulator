@@ -3,12 +3,12 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { paths } from '../routes'
 import { overall } from '../data/builders'
 import { generatePlayer, emptyTeamDraft, newPlayerId } from '../data/generate'
-import { playerImage } from '../data/images'
 import { keeperIn, validateSquad } from '../data/squad'
 import { ALL_TRAITS } from '../data/traits'
 import { useStore, useTeams } from '../store/useStore'
 import type { BowlType, Player, Role, Team, Trait } from '../types'
 import { GENERIC_EMBLEMS } from './emblems'
+import { isUsableUrl, ImageUrlField } from './ImageUrlField'
 import { PlayerAvatar, RatingBadge, ROLE_LABEL, TeamCrest } from './ui'
 
 const ROLES: Role[] = ['BAT', 'WK', 'AR', 'BOWL']
@@ -22,60 +22,6 @@ function Slider({ label, value, onChange }: { label: string; value: number; onCh
       <input type="range" min={1} max={100} value={value} onChange={(e) => onChange(+e.target.value)} className="flex-1" />
       <span className="w-7 text-right tabular-nums text-slate-200">{value}</span>
     </label>
-  )
-}
-
-const isUsableUrl = (u: string) => /^(https?:\/\/|data:image\/|\/)/i.test(u)
-
-/** Paste an image URL and see the thumbnail right away. */
-function ImageUrlField({ player, onChange }: { player: Player; onChange: (url: string | undefined) => void }) {
-  const [text, setText] = useState(player.imageUrl ?? '')
-  const [status, setStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle')
-  const url = text.trim()
-
-  // Push the pasted URL up once typing settles.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      const next = url || undefined
-      if (next !== player.imageUrl) onChange(next)
-    }, 300)
-    return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url])
-  useEffect(() => {
-    setStatus(url && isUsableUrl(url) ? 'loading' : 'idle')
-  }, [url])
-
-  const usable = url && isUsableUrl(url)
-  const shown = usable ? url : playerImage(player.id)
-  return (
-    <div className="flex gap-3 md:col-span-2">
-      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-line bg-panel-2">
-        {status !== 'error' && <img key={shown} src={shown} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" onLoad={() => usable && setStatus('ok')} onError={() => usable && setStatus('error')} />}
-        {(status === 'error' || (!usable && !player.imageUrl)) && status !== 'ok' && (
-          <div className="absolute inset-0 grid place-items-center p-1 text-center text-[11px] text-slate-500">{status === 'error' ? 'Could not load' : 'No image'}</div>
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Player image</div>
-        <div className="flex gap-2">
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Paste an image URL (https://…)"
-            className="min-w-0 flex-1 rounded-md border border-line bg-panel-2 px-2 py-1.5 text-sm outline-none focus:border-indigo-400"
-          />
-          {text && <button onClick={() => setText('')} className="rounded-md border border-line px-2 text-xs text-slate-400 hover:text-white">Clear</button>}
-        </div>
-        <div className="mt-1.5 text-xs">
-          {url && !usable && <span className="text-amber-300">The link needs to start with http:// or https://.</span>}
-          {usable && status === 'loading' && <span className="text-slate-400">Loading preview…</span>}
-          {usable && status === 'ok' && <span className="text-emerald-300">Looks good.</span>}
-          {usable && status === 'error' && <span className="text-red-300">That link didn't load as an image. Try right-click the image, “Copy image address”, and paste that. Some sites block other pages from using their images.</span>}
-          {!url && <span className="text-slate-500">Leave empty to use the default portrait or initials.</span>}
-        </div>
-      </div>
-    </div>
   )
 }
 

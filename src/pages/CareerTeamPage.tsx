@@ -1,10 +1,11 @@
 import { CoachCard } from '../components/season/CoachGate'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { overall } from '../data/builders'
 import { keeperIn } from '../data/squad'
 import { FixtureRow, usePlayerForm, useTeamMap } from '../components/season/shared'
 import { SortTable, type Col } from '../components/season/SortTable'
+import { FixImageSheet } from '../components/ImageUrlField'
 import { FormBar, OverseasTag, PlayerAvatar, RatingBadge, ROLE_LABEL, bowlLabel, TeamCrest, accentOf } from '../components/ui'
 import { paths } from '../routes'
 import { daysBetween, formatDate } from '../season/dates'
@@ -30,6 +31,7 @@ export function CareerTeamPage() {
   const base = useTeams()
   const formOf = usePlayerForm()
   const team = teams.get(id)
+  const [fixImage, setFixImage] = useState<Player | null>(null)
 
   const data = useMemo(() => {
     if (!season || !team) return null
@@ -66,7 +68,7 @@ export function CareerTeamPage() {
   const cols: Col<Row>[] = [
     { key: 'player', label: 'Player', align: 'left', get: (r) => r.player.name, cell: (r) => (
       <span className="flex items-center gap-2.5">
-        <PlayerAvatar profile player={r.player} team={team} size={34} />
+        <PlayerAvatar profile player={r.player} team={team} size={34} onFixImage={() => setFixImage(r.player)} />
         <span className="min-w-0">
           <span className="flex flex-wrap items-center gap-1.5">
             <span className="font-semibold text-white">{r.player.name}</span>
@@ -167,6 +169,7 @@ export function CareerTeamPage() {
           ? <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-slate-400">{team.name} haven't played a match {isCurrent ? 'yet this season' : `in ${season.year}`}.</p>
           : <div className="grid gap-2 lg:grid-cols-2">{played.map((f) => <FixtureRow key={f.id} season={season} fixture={f} teams={teams} showDate showCompetition perspective={team.id} />)}</div>}
       </section>
+      {fixImage && <FixImageSheet teamId={team.id} player={fixImage} onClose={() => setFixImage(null)} />}
     </div>
   )
 }

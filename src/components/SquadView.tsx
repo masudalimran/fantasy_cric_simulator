@@ -16,13 +16,14 @@ import { newBloodSquad, recommendedSquad } from '../season/recommend'
 import { myNextFixture } from '../season/results'
 import type { Season } from '../season/types'
 import type { Player, Team } from '../types'
+import { FixImageSheet } from './ImageUrlField'
 import { Sheet } from './Sheet'
 import { accentOf, Delta, FormBar, OverseasTag, PlayerAvatar, RatingBadge, ROLE_LABEL, bowlLabel, TeamCrest } from './ui'
 
 const SLOT_LABELS: Record<number, string> = { 0: 'Openers', 2: 'Top order', 4: 'Middle order', 7: 'Lower order & tail' }
 
 function SquadCard({
-  player, team, index, selected, dragging, isCaptain, isKeeper, change, career, form, showForm, injury, physio, onPhysio, today, onSelect, onCaptain, onKeeper, onDragStart, onDrop, onDragEnd,
+  player, team, index, selected, dragging, isCaptain, isKeeper, change, career, form, showForm, injury, physio, onPhysio, today, onSelect, onCaptain, onKeeper, onDragStart, onDrop, onDragEnd, onFixImage,
 }: {
   player: Player; team: Team; index: number; selected: boolean; dragging: boolean; isCaptain: boolean; isKeeper: boolean
   /** His recent form (see FormBar), shown when the team is in the career you have open. */
@@ -33,6 +34,7 @@ function SquadCard({
   change?: number; career?: number
   onSelect: () => void; onCaptain: () => void; onKeeper: () => void
   onDragStart: () => void; onDrop: () => void; onDragEnd: () => void
+  onFixImage: () => void
 }) {
   const [over, setOver] = useState(false)
   const inXI = index < XI_SIZE
@@ -52,7 +54,7 @@ function SquadCard({
       } ${dragging ? 'opacity-40' : ''}`}
     >
       <span className="w-6 text-center font-display text-xl text-slate-500">{inXI ? index + 1 : '·'}</span>
-      <PlayerAvatar profile player={player} team={team} size={40} />
+      <PlayerAvatar profile player={player} team={team} size={40} onFixImage={onFixImage} />
       <div className="pointer-events-none min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-white"><span className="truncate">{player.name}</span><OverseasTag playerId={player.id} team={team} /></div>
         <div className="truncate text-xs text-slate-400">
@@ -198,6 +200,7 @@ export function SquadView({ id, session = false }: { id: string; session?: boole
   const [selected, setSelected] = useState<number | null>(null)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [fixImage, setFixImage] = useState<Player | null>(null)
   const slots = season ? physioSlots(season) : 3
   // opening the squad with physios still to give out asks you to choose them (once per visit)
   const [physioOpen, setPhysioOpen] = useState(() => !!season && !!team && season.myTeamId === team.id && physioOf(season, team.id, season.today).length < physioSlots(season))
@@ -271,6 +274,7 @@ export function SquadView({ id, session = false }: { id: string; session?: boole
       onSelect={() => clickCard(i)} onCaptain={() => setCaptainId(p.id)} onKeeper={() => setKeeperId(p.id)}
       onDragStart={() => setDragIndex(i)} onDragEnd={() => setDragIndex(null)}
       onDrop={() => { if (dragIndex !== null) swap(dragIndex, i); setDragIndex(null) }}
+      onFixImage={() => setFixImage(p)}
     />
   )
 
@@ -397,6 +401,12 @@ export function SquadView({ id, session = false }: { id: string; session?: boole
           onCancel={() => setAskPicks(false)}
           onDone={(cap, keep) => { setAskPicks(false); setCaptainId(cap); setKeeperId(keep); commit(cap, keep) }}
           captainId={captainId} keeperId={effKeeper}
+        />
+      )}
+      {fixImage && (
+        <FixImageSheet
+          teamId={team.id} player={fixImage} onClose={() => setFixImage(null)}
+          onSaved={(url) => { setPlayers((list) => list.map((p) => (p.id === fixImage.id ? { ...p, imageUrl: url } : p))); setFixImage((f) => (f ? { ...f, imageUrl: url } : f)) }}
         />
       )}
     </div>

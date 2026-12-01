@@ -28,6 +28,26 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-fix-any-image',
+    date: '2026-12-01',
+    title: 'Add a missing player image, on any team',
+    tagline: 'A player with no portrait now has a small camera button, even on a team you don\'t manage.',
+    color: '#818cf8',
+    items: [
+      { icon: '📷', title: 'Fix a missing image yourself', text: "If a player's portrait fails to load anywhere in the game, a small camera button appears on it. Tap it and paste an image URL — this works on any team, not just your own. Only that player's image can ever be changed this way; nothing else about another team is editable." },
+    ],
+  },
+  {
+    id: '2026-12-new-teams',
+    date: '2026-12-01',
+    title: 'New teams join the league over time',
+    tagline: 'Every season or two, a brand-new anime team forms from players who were never picked up.',
+    color: '#fb923c',
+    items: [
+      { icon: '🆕', title: 'New teams join the league', text: 'Starting with your first season, two new anime teams can form each year for the first ten years of a career — built entirely from players nobody signed, favouring players from the same show so a new team feels like a coherent squad. Once a career has grown 20 new teams this way, or there are no more shows with enough spare players, the league settles and stops growing.' },
+    ],
+  },
+  {
     id: '2026-12-pay-per-match',
     date: '2026-12-01',
     title: 'Coins every match, and a safer wage reserve',

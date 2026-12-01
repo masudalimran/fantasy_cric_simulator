@@ -100,8 +100,12 @@ function CapBadge({ kind, size }: { kind: CapKind; size: number }) {
   )
 }
 
-/** `profile`: clicking the portrait opens the player's profile (when the app offers one). */
-export function PlayerAvatar({ player, team, size = 44, profile = false }: { player: Pick<Player, 'id' | 'name' | 'imageUrl'>; team: Pick<Team, 'colors'> & Partial<Pick<Team, 'id' | 'series'>>; size?: number; profile?: boolean }) {
+/**
+ * `profile`: clicking the portrait opens the player's profile (when the app offers one).
+ * `onFixImage`: offered as a small tappable badge, but only once the portrait has genuinely failed to load —
+ * the one reliable "he has no image" signal, since a manifest/convention-path lookup can't know that in advance.
+ */
+export function PlayerAvatar({ player, team, size = 44, profile = false, onFixImage }: { player: Pick<Player, 'id' | 'name' | 'imageUrl'>; team: Pick<Team, 'colors'> & Partial<Pick<Team, 'id' | 'series'>>; size?: number; profile?: boolean; onFixImage?: () => void }) {
   const open = useContext(ProfileContext)
   const hideImages = useHideImages()
   const [failed, setFailed] = useState(false)
@@ -126,12 +130,21 @@ export function PlayerAvatar({ player, team, size = 44, profile = false }: { pla
   )
   // a little aeroplane on the corner of a player who came from another anime or game
   const over = size >= 30 && !!team.id && !!team.series && isOverseas(player.id, { id: team.id, series: team.series })
-  if ((!cap || size < 22) && !over) return face
+  const showFix = !!onFixImage && failed && !hideImages && size >= 28
+  if ((!cap || size < 22) && !over && !showFix) return face
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       {face}
       {cap && size >= 22 && <CapBadge kind={cap} size={size} />}
       {over && <span className="pointer-events-none absolute -bottom-0.5 -left-0.5 grid place-items-center rounded-full bg-black/80 leading-none ring-1 ring-white/40" style={{ width: Math.max(14, size * 0.32), height: Math.max(14, size * 0.32), fontSize: Math.max(9, size * 0.2) }} title="Overseas player" aria-hidden>✈️</span>}
+      {showFix && (
+        <button
+          type="button" title="Add an image for him" aria-label="Add an image for him"
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onFixImage!() }}
+          className="absolute -bottom-0.5 -right-0.5 grid cursor-pointer place-items-center rounded-full bg-indigo-500 leading-none ring-2 ring-ink hover:bg-indigo-400"
+          style={{ width: Math.max(16, size * 0.36), height: Math.max(16, size * 0.36), fontSize: Math.max(10, size * 0.22) }}
+        >📷</button>
+      )}
     </div>
   )
 }

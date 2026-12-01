@@ -32,6 +32,32 @@ describe('team store', () => {
     useStore.getState().deleteCustomTeam(t.id)
     expect(useStore.getState().customTeams).toHaveLength(0)
   })
+
+  it('lets any team\'s player get an image, touching nothing else about that team', () => {
+    const base = BUILT_IN_TEAMS[1]
+    const target = base.players[2]
+    useStore.getState().setPlayerImage(base.id, target.id, 'https://example.com/pic.png')
+
+    const resolved = resolveTeams(useStore.getState().customTeams, useStore.getState().overrides).find((t) => t.id === base.id)!
+    expect(resolved.players.find((p) => p.id === target.id)?.imageUrl).toBe('https://example.com/pic.png')
+    // nothing else about the team or its other players changed
+    expect(resolved.name).toBe(base.name)
+    expect(resolved.captainId).toBe(base.captainId)
+    expect(resolved.players.filter((p) => p.id !== target.id)).toEqual(base.players.filter((p) => p.id !== target.id))
+
+    // clearing it back out removes the image again
+    useStore.getState().setPlayerImage(base.id, target.id, undefined)
+    const cleared = resolveTeams(useStore.getState().customTeams, useStore.getState().overrides).find((t) => t.id === base.id)!
+    expect(cleared.players.find((p) => p.id === target.id)?.imageUrl).toBeUndefined()
+  })
+
+  it('setPlayerImage also works for a custom team', () => {
+    const t = { ...emptyTeamDraft(), name: 'Mine', short: 'MIN' }
+    useStore.getState().saveTeam(t)
+    const target = t.players[0]
+    useStore.getState().setPlayerImage(t.id, target.id, 'https://example.com/mine.png')
+    expect(useStore.getState().customTeams[0].players.find((p) => p.id === target.id)?.imageUrl).toBe('https://example.com/mine.png')
+  })
 })
 
 describe('looking back at finished years', () => {
