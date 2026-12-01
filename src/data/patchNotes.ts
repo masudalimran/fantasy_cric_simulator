@@ -28,6 +28,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-ball-breakdown-charts',
+    date: '2026-12-01',
+    title: 'Charts inside the ball-by-ball breakdown',
+    tagline: "The breakdown card on the scorecard now opens with a couple of charts — swipe through them on your phone, or scroll on a bigger screen.",
+    color: '#38bdf8',
+    items: [
+      { icon: '📈', title: 'Two small charts per batsman', text: "His scoring mix (dots, 1s, 2s, 3s, 4s, 6s) and his close calls (edges, balls he played and missed, appeals he survived) — one chart at a time, swipe or scroll between them." },
+    ],
+  },
+  {
     id: '2026-12-ball-breakdown-and-custom-dropdowns',
     date: '2026-12-01',
     title: 'A breakdown of every ball a batsman faced, and tidier menus',

@@ -255,7 +255,10 @@ You can see it everywhere:
 - **How a batsman's runs broke down** (a button on each batting row of the scorecard, `battingBreakdown` in
   `components/match/format.ts`): dot balls, singles, twos, threes, fours, sixes, edges that beat the field, balls he
   played and missed, and close shouts (lbw or caught-behind appeals) he survived — all worked out from the ball-by-ball
-  log the match already keeps, nothing new tracked.
+  log the match already keeps, nothing new tracked. The card opens with two small charts on the same numbers (his
+  scoring mix, and his close calls), one shown at a time — swipe between them on a phone, scroll on a bigger screen
+  (`ChartCarousel` in `components/match/ChartCarousel.tsx`, reusable anywhere a few small charts need the same
+  one-at-a-time treatment).
 - **Aim your shot / line, length and pace** (Controls panel, two folded sections, shown only for the side(s) you run):
   - *Batting*: tap a part of the field on the wheel (Straight, Cover, Point, Third man, Behind, Fine leg, Square leg,
     Midwicket) and choose Ground or In the air, **or just drag across the field** (a short drag stays on the ground, a

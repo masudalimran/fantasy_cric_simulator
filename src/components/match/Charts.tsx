@@ -6,9 +6,9 @@ import { distinctAccents } from '../ui'
 import { ClickAvatar } from './PlayerCard'
 import { InningsPicker, useInningsPick } from './InningsPicker'
 
-const AXIS = '#94a3b8'
-const GRID = '#2b3145'
-const tip = { contentStyle: { background: '#0b0d14', border: '1px solid #2b3145', borderRadius: 10, color: '#fff', fontSize: 12 }, labelStyle: { color: '#cbd5e1' }, itemStyle: { color: '#fff' } }
+export const AXIS = '#94a3b8'
+export const GRID = '#2b3145'
+export const tip = { contentStyle: { background: '#0b0d14', border: '1px solid #2b3145', borderRadius: 10, color: '#fff', fontSize: 12 }, labelStyle: { color: '#cbd5e1' }, itemStyle: { color: '#fff' } }
 
 function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (

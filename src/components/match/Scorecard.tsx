@@ -6,6 +6,8 @@ import type { BatterLine } from '../../engine/types'
 import { Sheet } from '../Sheet'
 import { accentOf } from '../ui'
 import { TeamLogo } from '../season/Details'
+import { ScoringMixChart, CloseCallsChart } from './BattingCharts'
+import { ChartCarousel } from './ChartCarousel'
 import { ClickAvatar } from './PlayerCard'
 import { useInningsPick } from './InningsPicker'
 import { inningsName } from './TestScoreboard'
@@ -22,6 +24,12 @@ function BattingDetailsSheet({ b, name, log, onClose }: { b: BatterLine; name: s
       <div className="p-4">
         <div className="mb-1 text-lg font-bold text-white">{name}</div>
         <div className="mb-3 text-xs text-slate-400">{b.runs} off {b.balls} balls, {d.balls} faced (not counting wides)</div>
+        {d.balls > 0 && (
+          <ChartCarousel>
+            <ScoringMixChart d={d} />
+            <CloseCallsChart d={d} />
+          </ChartCarousel>
+        )}
         <table className="w-full text-sm">
           <tbody>
             {row('Dot balls', d.dots)}
