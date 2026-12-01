@@ -15,7 +15,7 @@ export const DRAGON_KMH = 160
 export type BallStyle = 'plain' | 'fire' | 'ice' | 'dragon'
 export const speedStyle = (kmh: number): BallStyle => (kmh >= DRAGON_KMH ? 'dragon' : kmh >= FIRE_KMH ? 'fire' : kmh < ICE_KMH ? 'ice' : 'plain')
 
-export function ballSpeed(ev: Pick<BallEvent, 'seq' | 'delivery'>, bowler: Pick<Player, 'bowling'>): number {
+export function ballSpeed(ev: Pick<BallEvent, 'seq' | 'delivery'> & Partial<Pick<BallEvent, 'score'>>, bowler: Pick<Player, 'bowling'>): number {
   const b = bowler.bowling
   const type = b?.type ?? 'medium'
   // better and fitter bowlers are quicker: a 0 to 1 figure from the ratings
@@ -30,8 +30,11 @@ export function ballSpeed(ev: Pick<BallEvent, 'seq' | 'delivery'>, bowler: Pick<
   if (len === 'yorker') base += 2
   else if (len === 'short') base += 1
   const spread = (hash(ev.seq * 1.37) - 0.5) * (spin ? 8 : 9)
-  // once in a very long while a quick bowler produces a dragon ball: about one in 300 from a fast bowler, one in 1,200 from a medium one, never from a spinner
+  // once in a very long while a quick bowler produces a dragon ball: about one in 300 from a fast bowler, one in 1,200 from a medium one, never from a spinner.
+  // `seq` alone is just this ball's position in the match (it starts over at 0 every match), so mixed in with the score at that point too — otherwise
+  // the same ball number would always be the one that can ever qualify, in every match, at the same speed every time (a real bug this once was).
+  const key = ev.seq * 2.713 + (ev.score?.runs ?? 0) * 0.613 + (ev.score?.wickets ?? 0) * 11.9 + 7.3
   const chance = type === 'fast' ? 1 / 300 : type === 'medium' ? 1 / 1200 : 0
-  if (chance > 0 && hash(ev.seq * 2.713 + 7.3) < chance) return Math.round(DRAGON_KMH + 50 * hash(ev.seq * 9.11)) // (anywhere from 160 to 210, evenly: it used to bunch up near 170)
+  if (chance > 0 && hash(key) < chance) return Math.round(DRAGON_KMH + 50 * hash(key * 3.3 + 1.7)) // (anywhere from 160 to 210, evenly: it used to bunch up near 170)
   return Math.round(Math.max(60, Math.min(spin ? 105 : 158, base + spread)))
 }

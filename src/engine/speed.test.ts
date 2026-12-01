@@ -48,4 +48,14 @@ describe('ball speed', () => {
     expect(speedStyle(165)).toBe('dragon')
     expect(speedStyle(159)).toBe('fire')
   })
+  it("a dragon ball's speed isn't pinned to the ball's position in the match (the bug the owner found: every dragon ball was 181 km/h)", () => {
+    const fast = { bowling: { type: 'fast', accuracy: 80, variation: 80, stamina: 80 } } as Parameters<typeof ballSpeed>[1]
+    // seq 17 with no score info (the old always-181 ball) still becomes a dragon...
+    const bare = ballSpeed({ seq: 17, delivery: undefined }, fast)
+    expect(bare).toBeGreaterThanOrEqual(DRAGON_KMH)
+    // ...but a match's actual score at that same ball position changes both whether it's a dragon ball and how fast
+    const speeds = new Set<number>()
+    for (let runs = 0; runs < 400; runs += 7) for (let wickets = 0; wickets < 8; wickets++) speeds.add(ballSpeed({ seq: 17, delivery: undefined, score: { runs, wickets, legalBalls: 0 } }, fast))
+    expect(speeds.size).toBeGreaterThan(1)
+  })
 })
