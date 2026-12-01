@@ -1,22 +1,21 @@
-import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 import type { Match } from '../../engine/match'
 import { wagonShots } from '../../engine/analysis'
 import type { BowlingBreakdown } from './format'
-import { AXIS, tip } from './Charts'
+import { AXIS } from './Charts'
 import { WagonWheelField, WagonWheelLegend } from './WagonWheel'
 
 // Same validated categorical set as BattingCharts.tsx (node scripts/validate_palette.js, dataviz skill) — kept
 // in this fixed order, since the order is itself part of what makes the adjacent pairs pass.
 const MIX_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23']
 
-function MiniBar({ data, unit = 'Balls' }: { data: { label: string; value: number; color: string }[]; unit?: string }) {
+function MiniBar({ data }: { data: { label: string; value: number; color: string }[] }) {
   return (
-    <div className="h-40">
+    <div className="h-40 select-none [-webkit-tap-highlight-color:transparent]">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 18, right: 8, bottom: 0, left: -24 }}>
           <XAxis dataKey="label" stroke={AXIS} tick={{ fontSize: 11 }} />
           <YAxis stroke={AXIS} tick={{ fontSize: 11 }} allowDecimals={false} width={28} />
-          <Tooltip {...tip} cursor={{ fill: '#ffffff10' }} formatter={(v) => [v as number, unit]} />
           <Bar dataKey="value" radius={[4, 4, 0, 0]} isAnimationActive={false}>
             {data.map((d, i) => <Cell key={i} fill={d.color} />)}
             <LabelList dataKey="value" position="top" fill="#fff" fontSize={11} fontWeight={700} formatter={(v) => (Number(v) > 0 ? v : '')} />
@@ -59,7 +58,7 @@ export function BowlingCloseCallsChart({ d }: { d: BowlingBreakdown }) {
       {data.every((x) => x.value === 0) ? (
         <p className="grid h-40 place-items-center text-center text-sm text-slate-500">Nothing to show yet — every ball has been on the mark.</p>
       ) : (
-        <MiniBar data={data} unit="Balls" />
+        <MiniBar data={data} />
       )}
     </div>
   )
@@ -76,12 +75,11 @@ export function BowlingBallByBallChart({ log, playerId }: { log: Match['innings'
       {data.length === 0 ? (
         <p className="grid h-40 place-items-center text-center text-sm text-slate-500">No balls bowled yet.</p>
       ) : (
-        <div className="h-40">
+        <div className="h-40 select-none [-webkit-tap-highlight-color:transparent]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: -24 }}>
               <XAxis dataKey="ball" stroke={AXIS} tick={{ fontSize: 10 }} interval={data.length > 24 ? Math.ceil(data.length / 12) - 1 : 0} />
               <YAxis stroke={AXIS} tick={{ fontSize: 11 }} allowDecimals={false} width={28} />
-              <Tooltip {...tip} cursor={{ fill: '#ffffff10' }} formatter={(v) => [v as number, 'Runs off the ball']} labelFormatter={(l) => `Ball ${l}`} />
               <Bar dataKey="value" radius={[3, 3, 0, 0]} isAnimationActive={false}>
                 {data.map((d, i) => <Cell key={i} fill={d.color} />)}
               </Bar>

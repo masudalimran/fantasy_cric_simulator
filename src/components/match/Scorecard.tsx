@@ -58,8 +58,8 @@ function BattingDetailsSheet({ b, name, lefty, log, onClose }: { b: BatterLine; 
 /** How a bowler's spell broke down this innings, the same way as a batsman's. */
 function BowlingDetailsSheet({ b, name, leftOf, log, onClose }: { b: BowlerLine; name: string; leftOf: (id: string) => boolean; log: Match['innings'][number]['log']; onClose: () => void }) {
   const d = bowlingBreakdown(log, b.id)
-  const row = (label: string, n: number) => (
-    <tr className="border-t border-line/60"><td className="px-3 py-1.5 text-slate-300">{label}</td><td className="px-3 py-1.5 text-right font-semibold tabular-nums text-white">{n}</td></tr>
+  const row = (label: string, n: number, key?: string) => (
+    <tr key={key ?? label} className="border-t border-line/60"><td className="px-3 py-1.5 text-slate-300">{label}</td><td className="px-3 py-1.5 text-right font-semibold tabular-nums text-white">{n}</td></tr>
   )
   const wicketRows = Object.entries(d.wickets)
   return (
@@ -88,7 +88,7 @@ function BowlingDetailsSheet({ b, name, leftOf, log, onClose }: { b: BowlerLine;
             {row('No-balls', d.noballs)}
             {row('Edges that beat the field', d.edges)}
             {row('Played and missed', d.beaten)}
-            {wicketRows.map(([kind, n]) => row(WICKET_LABEL[kind] ?? kind, n ?? 0))}
+            {wicketRows.map(([kind, n]) => row(WICKET_LABEL[kind] ?? kind, n ?? 0, kind))}
           </tbody>
         </table>
         <button onClick={onClose} className="mt-4 w-full cursor-pointer rounded-lg border border-line py-2 text-sm font-semibold text-slate-300 hover:text-white">Close</button>
