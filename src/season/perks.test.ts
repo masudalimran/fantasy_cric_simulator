@@ -8,9 +8,10 @@ import { generateSeason } from './generate'
 import { careerXp, dropPerk, ensureTreeVersion, levelInfo, pointsLeft, respec, respecCost, takePerk, xpToReach } from './level'
 import { matchPerksFor } from './matchPerks'
 import { playerIndex } from './market'
+import { matchPayout } from './payout'
 import { perkSum } from './perkNums'
 import { physioSlots } from './clubEffects'
-import type { Season } from './types'
+import type { Fixture, RawSummary, Season } from './types'
 
 const me = BUILT_IN_TEAMS[0]
 const make = (seed = 3): Season => generateSeason({ year: 2027, teams: BUILT_IN_TEAMS, seed, myTeamId: me.id })
@@ -131,12 +132,21 @@ describe('perks at work', () => {
 })
 
 describe('perks off the field', () => {
-  it('sponsors raise year-end income, moneyball cuts the wage bill, evergreen softens the fade, and a physio place is added', () => {
+  it('sponsors raise every match payment, moneyball cuts the wage bill, evergreen softens the fade, and a physio place is added', () => {
     const s = make(9)
     const base = playerIndex(BUILT_IN_TEAMS, s.market)
-    const end = (x: Season) => yearEnd({ season: x, base, titles: {}, seed: 4, catchUp: 0, scoreOf: () => 0.6 })
-    const plain = end(s), rich = end(withPerks(s, ['club.1', 'club.2', 'club.5']))
-    expect(rich.mine?.income as number).toBeGreaterThan(plain.mine?.income as number)
+    const opp = BUILT_IN_TEAMS[1].id
+    const fixture: Fixture = { id: 'f1', date: s.today, format: 't20', competitionId: 'c', stage: 'Round 1', phase: 'league', group: null, homeRef: { kind: 'team', teamId: me.id }, awayRef: { kind: 'team', teamId: opp }, homeId: me.id, awayId: opp }
+    const raw: RawSummary = { fixtureId: 'f1', winnerId: me.id, text: '', margin: null, scores: {}, superOver: false, playerOfMatchId: null, bat: [], bowl: [] }
+    // a big wage bill, so the perk's percentage shows up even after the payout rounds to a whole number of coins
+    const bigFees = Object.fromEntries((s.market!.squads[me.id] ?? []).map((id) => [id, 100]))
+    const sBig: Season = { ...s, market: { ...s.market!, fees: bigFees } }
+    const plainPay = matchPayout(sBig, raw, fixture)[me.id]
+    const richPay = matchPayout(withPerks(sBig, ['club.1', 'club.2', 'club.5']), raw, fixture)[me.id]
+    expect(richPay).toBeGreaterThan(plainPay) // the Sponsors perk raises every match-day payment now, not a once-a-year income figure
+
+    const end = (x: Season) => yearEnd({ season: x, base, seed: 4 })
+    const plain = end(s)
     const lean = end(withPerks(s, ['club.1', 'club.2', 'club.5', 'club.9']))
     expect(lean.mine?.bill as number).toBeLessThan(plain.mine?.bill as number)
     expect(perkSum(withPerks(s, ['club.9']), 'wages')).toBeCloseTo(-0.1)

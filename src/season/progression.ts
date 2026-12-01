@@ -2,7 +2,7 @@ import { perkSum } from './perkNums'
 import { Rng } from '../engine/rng'
 import { DIFFICULTIES } from '../engine/types'
 import { battingScore, bowlingScore, overall } from '../data/builders'
-import { YOUTH_BY_ID } from '../data/youthPool'
+import { YOUTH_BY_ID, isYouthOrigin } from '../data/youthPool'
 import type { MatchFormat, Player, Team } from '../types'
 import type { AttrKey, ClubState, Fixture, MatchDelta, PlayerChange, PlayerShift, RawSummary, Season } from './types'
 import { levelOf } from './clubEffects'
@@ -20,20 +20,30 @@ const MAX_ATTR_DRIFT = 45
  * playing well holds his place, while a low player who keeps playing well keeps climbing until he meets the top.
  */
 export function headroom(v: number): number {
-  return Math.max(0.3, Math.min(3, 0.4 + 2.4 * (Math.max(0, 99 - v) / 69)))
+  const base = Math.max(0.3, Math.min(3, 0.4 + 2.4 * (Math.max(0, 99 - v) / 69)))
+  // past 90 everyone (youth-fast-tracked or not) grows at the same rate, but that shared rate is itself faster now,
+  // so a fully-invested squad can plausibly reach the high 90s within a career, not just a lone standout.
+  return v >= POST90_BOOST_FROM ? base * POST90_BOOST : base
 }
+export const POST90_BOOST_FROM = 90
+export const POST90_BOOST = 3
 const clampRating = (n: number) => Math.max(1, Math.min(99, Math.round(n)))
 
-/** The academy: a youth-pool player (signed from the unsigned list, or on a computer team) learns much faster until he is a 90. */
+/**
+ * The academy: any youth-origin player (the youth pool, an academy graduate, or a scouted prodigy — `isYouthOrigin`,
+ * not just the original static pool) learns much faster until he is a 90, then grows at the same rate as everyone
+ * else. Sized (`scripts/careersim.ts`) so a typical new signing is a realistic 85 by the end of his first year
+ * and climbing through the 90s from his second year on, depending on his performance like anyone else.
+ */
 export const ACADEMY_TOP = 90
 /** How many times faster an academy player's good games lift his ratings (his losses stay as they were). */
-export const ACADEMY_MATCH_BOOST = 20
-/** ...and no single rating is lifted past this by an academy boost, so he arrives at about 90 and the boost stops. */
-export const ACADEMY_RATING_STOP = 92
+export const ACADEMY_MATCH_BOOST = 32
+/** No single rating is lifted past this by an academy boost — the same as `ACADEMY_TOP`, so the boost cannot overshoot it either. */
+export const ACADEMY_RATING_STOP = ACADEMY_TOP
 /** How many times faster the coach trains an academy player (and the yearly limit on it grows the same way). */
-export const ACADEMY_COACH_BOOST = 4
-/** Is this player still in the academy: from the youth pool and not yet a 90? */
-export const inAcademy = (p: Player): boolean => YOUTH_BY_ID.has(p.id) && overall(p) < ACADEMY_TOP
+export const ACADEMY_COACH_BOOST = 6
+/** Is this player still in the academy: youth-origin, by any route, and not yet a 90? */
+export const inAcademy = (p: Player): boolean => isYouthOrigin(p) && overall(p) < ACADEMY_TOP
 
 /** The Manager's Office: one chosen player (any player, any rating) learns much faster, in matches and at training. */
 export const MENTOR_BOOST_STEP = 0.6

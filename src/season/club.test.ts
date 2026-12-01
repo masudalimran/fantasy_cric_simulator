@@ -158,8 +158,8 @@ describe('club', () => {
     let s = make(9)
     s = upgradeFacility(upgradeFacility(s, 'training', 1).season, 'stadium', 1).season
     const base = playerIndex(BUILT_IN_TEAMS, s.market)
-    const plain = yearEnd({ season: make(9), base, titles: {}, seed: 4, catchUp: 0, scoreOf: () => 0.5 })
-    const club = yearEnd({ season: s, base, titles: {}, seed: 4, catchUp: 0, scoreOf: () => 0.5 })
+    const plain = yearEnd({ season: make(9), base, seed: 4 })
+    const club = yearEnd({ season: s, base, seed: 4 })
     const up = club.mine?.upkeep ?? []
     expect(up.length).toBe(2)
     const total = up.reduce((n, [, v]) => n + v, 0)

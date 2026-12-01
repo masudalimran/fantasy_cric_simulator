@@ -72,6 +72,9 @@ export function ClubPage() {
   const club = clubOf(season)
   const purse = market.budgets[me] ?? 0
   const bill = projectedBill(season, index).total
+  // next year's wages are fenced off automatically: this is what's actually free to spend on the club
+  const reserve = bill
+  const spendableNow = Math.max(0, purse - reserve)
   const scale = scaleOf(bill)
   const score = seasonScore(season, me)
   const bScale = scale * (1 + perkSum(season, 'build'))
@@ -95,10 +98,10 @@ export function ClubPage() {
   const todo: { icon: string; text: string; to?: string }[] = []
   if ((lv?.points ?? 0) > 0) todo.push({ icon: '🌳', text: `${lv?.points} perk ${lv?.points === 1 ? 'point' : 'points'} waiting in the passive tree`, to: paths.tree })
   const cheapest = FACILITY_KEYS.map((k) => ({ k, lv: levelOf(club, k), cost: buildCost(k, levelOf(club, k), bScale) })).filter((x) => x.lv < MAX_LEVEL).sort((a, b) => a.cost - b.cost)[0]
-  if (cheapest && purse >= cheapest.cost) todo.push({ icon: '🏗️', text: `You can afford a ${FACILITIES[cheapest.k].name.toLowerCase()} upgrade (${cheapest.cost} coins)` })
+  if (cheapest && spendableNow >= cheapest.cost) todo.push({ icon: '🏗️', text: `You can afford a ${FACILITIES[cheapest.k].name.toLowerCase()} upgrade (${cheapest.cost} coins)` })
   if (bs.available > 0) todo.push({ icon: '⚡', text: `${bs.available} boost ${bs.available === 1 ? 'token' : 'tokens'} ready for a big match` })
-  if (camps < campsAllowed(club) && purse >= campPrice(camps, scale)) todo.push({ icon: '🏋️', text: 'A training camp place is free this year' })
-  if (live0(club, season.today) < programmeSlots(club) && purse >= programmePrice(squad[0] ?? ({} as Player), scale) && squad.length > 0) todo.push({ icon: '🎯', text: 'A specialist programme slot is free' })
+  if (camps < campsAllowed(club) && spendableNow >= campPrice(camps, scale)) todo.push({ icon: '🏋️', text: 'A training camp place is free this year' })
+  if (live0(club, season.today) < programmeSlots(club) && spendableNow >= programmePrice(squad[0] ?? ({} as Player), scale) && squad.length > 0) todo.push({ icon: '🎯', text: 'A specialist programme slot is free' })
 
   const run = (text: string, fn: (s: Season) => Result, after?: () => void) => {
     if (!window.confirm(text)) return
@@ -118,11 +121,11 @@ export function ClubPage() {
             <h2 className="font-display text-3xl leading-none tracking-wide text-white">{myTeam?.name ?? 'Your club'}</h2>
           </div>
           <div className="text-right">
-            <div className="font-display text-3xl leading-none text-amber-300">{purse}</div>
-            <div className="text-[11px] text-slate-400">coins to spend</div>
+            <div className={`font-display text-3xl leading-none ${spendableNow <= 0 ? 'text-red-300' : 'text-amber-300'}`}>{spendableNow}</div>
+            <div className="text-[11px] text-slate-400">free to spend</div>
           </div>
         </div>
-        <p className="mt-2 text-xs leading-snug text-slate-300">Players are not the only thing coins buy. Build, train, scout and take a gamble. Prices grow with your wage bill, so a rich club pays more. {upkeepTotal > 0 && <>Running the club costs <b className="text-white">{upkeepTotal} coins</b> at the turn of the year.</>}</p>
+        <p className="mt-2 text-xs leading-snug text-slate-300">Players are not the only thing coins buy. Build, train, scout and take a gamble. Prices grow with your wage bill, so a rich club pays more. Your purse is <b className="text-white">{purse}</b>, but <b className="text-sky-200">{reserve}</b> is reserved for next year's wages, so <b className="text-amber-300">{spendableNow}</b> is actually free. {upkeepTotal > 0 && <>Running the club costs <b className="text-white">{upkeepTotal} coins</b> at the turn of the year.</>}</p>
         <Link to={paths.market} className="mt-2 inline-block text-xs font-bold text-sky-300 underline-offset-2 hover:underline">Back to the player market ›</Link>
         <Link to={paths.tree} className="ml-4 mt-2 inline-block text-xs font-bold text-violet-300 underline-offset-2 hover:underline">Passive tree ›</Link>
       </header>
@@ -163,11 +166,11 @@ export function ClubPage() {
               </div>
               <div className="mt-1.5 flex items-center justify-between gap-2">
                 <span className="text-[11px] text-slate-400">{f.perLevel} · upkeep {Math.round(f.upkeep * scale)}/level a year</span>
-                <button disabled={lv >= MAX_LEVEL || purse < cost} className={btn} onClick={() => run(`Build ${f.name} level ${lv + 1} for ${cost} coins?`, (s) => upgradeFacility(s, k, bScale))}>
+                <button disabled={lv >= MAX_LEVEL || spendableNow < cost} className={btn} onClick={() => run(`Build ${f.name} level ${lv + 1} for ${cost} coins?`, (s) => upgradeFacility(s, k, bScale, reserve))}>
                   {lv >= MAX_LEVEL ? 'Maxed' : `Build · ${cost}`}
                 </button>
               </div>
-              {k === 'mentor' && <MentorPicker season={season} index={index} squad={squad} scale={bScale} purse={purse} run={run} />}
+              {k === 'mentor' && <MentorPicker season={season} index={index} squad={squad} scale={bScale} spendable={spendableNow} reserve={reserve} run={run} />}
             </div>
           )
         })}
@@ -181,14 +184,14 @@ export function ClubPage() {
               <div className="text-sm font-bold text-white">{c.name} <span className="text-xs font-normal text-slate-400">· {c.game}</span></div>
               <div className="text-xs leading-snug text-slate-400">Skill {c.skill}, best at {c.specialty}. Wage {coachWage(c.skill, scale)}/yr. {c.style}</div>
             </div>
-            <button disabled={purse < coachFee(c.skill, scale)} className={btn} onClick={() => run(`Hire ${c.name} for ${coachFee(c.skill, scale)} coins, then ${coachWage(c.skill, scale)} coins a year?`, (s) => hireCoach(s, c.id, scale))}>Hire · {coachFee(c.skill, scale)}</button>
+            <button disabled={spendableNow < coachFee(c.skill, scale)} className={btn} onClick={() => run(`Hire ${c.name} for ${coachFee(c.skill, scale)} coins, then ${coachWage(c.skill, scale)} coins a year?`, (s) => hireCoach(s, c.id, scale, reserve))}>Hire · {coachFee(c.skill, scale)}</button>
           </div>
         ))}
         {freeCoaches(season).every((c) => c.skill <= (COACH_BY_ID.get(season.coaches?.[me] ?? '')?.skill ?? 0)) && <p className="text-xs text-slate-400">Nobody better is free right now.</p>}
       </Section>
 
       <Section icon="🎯" title="Player development" hint="Change what a player is, or make him grow faster in one way.">
-        <Develop season={season} index={index} squad={squad} scale={scale} purse={purse} run={run} />
+        <Develop season={season} index={index} squad={squad} scale={scale} spendable={spendableNow} reserve={reserve} run={run} />
       </Section>
 
       <Section icon="⚡" title="Boost tokens" hint={`Make the whole team 50% better for one match. You have ${bs.available}.`}>
@@ -197,7 +200,7 @@ export function ClubPage() {
             <p className="text-xs leading-snug text-slate-300">You also earn one for every 5 wins ({bs.toNext} to go). Buying is for the matches that matter. Each one bought this year costs more.</p>
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] text-slate-400">Bought this year {bought}/{BOOSTS_PER_YEAR}</span>
-              <button disabled={bought >= BOOSTS_PER_YEAR || purse < boostPrice(bought, scale, dblBoost)} className={btn} onClick={() => run(`Buy a boost token for ${boostPrice(bought, scale, dblBoost)} coins?`, (s) => buyBoost(s, scale), giveBoost)}>
+              <button disabled={bought >= BOOSTS_PER_YEAR || spendableNow < boostPrice(bought, scale, dblBoost)} className={btn} onClick={() => run(`Buy a boost token for ${boostPrice(bought, scale, dblBoost)} coins?`, (s) => buyBoost(s, scale, reserve), giveBoost)}>
                 {bought >= BOOSTS_PER_YEAR ? 'Sold out' : `Buy · ${boostPrice(bought, scale, dblBoost)}`}
               </button>
             </div>
@@ -212,7 +215,7 @@ export function ClubPage() {
           <Odds rows={campOdds(score, club).map((o, i) => ({ name: CAMP_ODDS[i].name, odds: o }))} />
           <div className="mt-2 flex items-center gap-2">
             <Dropdown label="Who goes to camp" value={campFor_} onChange={setCampFor} placeholder="Pick a player…" options={squad.map((x) => ({ value: x.id, label: x.name, hint: String(overall(x)) }))} />
-            <button disabled={!campFor_ || camps >= campsAllowed(club) || purse < campPrice(camps, scale)} className={btn} onClick={() => run(`Send ${nameOf(campFor_)} to camp for ${campPrice(camps, scale)} coins?`, (s) => campFor(s, index, campFor_, score, scale))}>Camp · {campPrice(camps, scale)}</button>
+            <button disabled={!campFor_ || camps >= campsAllowed(club) || spendableNow < campPrice(camps, scale)} className={btn} onClick={() => run(`Send ${nameOf(campFor_)} to camp for ${campPrice(camps, scale)} coins?`, (s) => campFor(s, index, campFor_, score, scale, reserve))}>Camp · {campPrice(camps, scale)}</button>
           </div>
         </div>
 
@@ -221,7 +224,7 @@ export function ClubPage() {
           <p className="text-xs leading-snug text-slate-400">The scouts bring back a young talent at half price that only you can sign this year.{score < 0.45 ? ' Your club is struggling, so the odds are kinder.' : ''} Ordinary finds in a row raise the chance of a prodigy.</p>
           <Odds rows={scoutOdds(club, score)} />
           <div className="mt-2 flex justify-end">
-            <button disabled={scouts >= SCOUTS_PER_YEAR || purse < scoutPrice(scouts, sScale)} className={btn} onClick={() => run(`Send the scouts for ${scoutPrice(scouts, sScale)} coins?`, (s) => scoutTrip(s, index, score, sScale, (id) => potentialOf(index.get(id) as Player), nameOf))}>Scout · {scoutPrice(scouts, sScale)}</button>
+            <button disabled={scouts >= SCOUTS_PER_YEAR || spendableNow < scoutPrice(scouts, sScale)} className={btn} onClick={() => run(`Send the scouts for ${scoutPrice(scouts, sScale)} coins?`, (s) => scoutTrip(s, index, score, sScale, (id) => potentialOf(index.get(id) as Player), nameOf, reserve))}>Scout · {scoutPrice(scouts, sScale)}</button>
           </div>
         </div>
 
@@ -230,7 +233,7 @@ export function ClubPage() {
           <p className="text-xs leading-snug text-slate-400">A raffle with coins only. On average you get back a little less than you pay. After {TICKET_PITY - 1} rained-off tickets in a row, the next is a sell-out.</p>
           <Odds rows={TICKET_ODDS.map((t) => ({ name: `${t.name} ×${t.back}`, odds: t.odds }))} />
           <div className="mt-2 flex justify-end">
-            <button disabled={tickets >= TICKETS_PER_YEAR || purse < ticketPrice(scale)} className={btn} onClick={() => run(`Buy a golden ticket for ${ticketPrice(scale)} coins?`, (s) => goldenTicket(s, scale))}>Ticket · {ticketPrice(scale)}</button>
+            <button disabled={tickets >= TICKETS_PER_YEAR || spendableNow < ticketPrice(scale)} className={btn} onClick={() => run(`Buy a golden ticket for ${ticketPrice(scale)} coins?`, (s) => goldenTicket(s, scale, reserve))}>Ticket · {ticketPrice(scale)}</button>
           </div>
         </div>
 
@@ -242,7 +245,7 @@ export function ClubPage() {
               <div className="min-w-0 flex-1 text-xs text-slate-300"><b className="text-white">{wild.player.name}</b> from {teams.get(wild.from)?.name ?? 'another club'} at {Math.round(WILDCARD_SHARE * 100)}% of his price.</div>
               <RatingBadge value={overall(wild.player)} size="sm" />
               <button disabled={!win || (market.squads[me]?.length ?? 0) >= SQUAD_CAP} className={btn} title={!win ? 'Needs an open market window' : undefined}
-                onClick={() => run(`Sign ${wild.player.name} at ${Math.round(WILDCARD_SHARE * 100)}% of his price?`, (s) => buyWildcard(s, index, wild, score, rate))}>Sign</button>
+                onClick={() => run(`Sign ${wild.player.name} at ${Math.round(WILDCARD_SHARE * 100)}% of his price?`, (s) => buyWildcard(s, index, wild, score, rate, undefined, reserve))}>Sign</button>
             </div>
           ) : <p className="text-xs text-slate-400">{score < 0.45 ? 'You have used this year\'s wildcard (or there is nobody to offer).' : 'Only clubs that are losing more than they win get a wildcard. Not you, this year.'}</p>}
           {wild && !win && <p className="mt-1 text-[11px] text-slate-500">Signing needs an open market window.</p>}
@@ -255,7 +258,7 @@ export function ClubPage() {
         <ul className="space-y-1.5">
           {(club.statues ?? []).map((s) => <li key={s.id} className="flex items-center gap-2 rounded-xl border border-line bg-black/20 px-3 py-2 text-sm text-white">🗿 <b>{s.name}</b> <span className="text-xs text-slate-400">· unveiled {s.year}</span></li>)}
         </ul>
-        <StatuePicker squad={squad} done={(club.statues ?? []).map((s) => s.id)} price={statuePrice((club.statues ?? []).length, scale)} purse={purse} onBuild={(p) => run(`Build a statue of ${p.name} for ${statuePrice((club.statues ?? []).length, scale)} coins?`, (s) => buildStatue(s, index, p.id, scale))} />
+        <StatuePicker squad={squad} done={(club.statues ?? []).map((s) => s.id)} price={statuePrice((club.statues ?? []).length, scale)} spendable={spendableNow} onBuild={(p) => run(`Build a statue of ${p.name} for ${statuePrice((club.statues ?? []).length, scale)} coins?`, (s) => buildStatue(s, index, p.id, scale, reserve))} />
       </Section>
 
       <p className="mt-4 px-1 text-[11px] leading-snug text-slate-500">Your wage bill is about {Math.round(bill)} coins, so prices are ×{scale.toFixed(2)}. Academy prospects cost {Math.round(ACADEMY_SHARE * 100)}% of their price. {upkeep.length > 0 && <>Yearly costs: {upkeep.map(([n, v]) => `${n} ${v}`).join(', ')}.</>}</p>
@@ -263,7 +266,7 @@ export function ClubPage() {
   )
 }
 
-function MentorPicker({ season, index, squad, scale, purse, run }: { season: Season; index: Map<string, Player>; squad: Player[]; scale: number; purse: number; run: (text: string, fn: (s: Season) => Result) => void }) {
+function MentorPicker({ season, index, squad, scale, spendable, reserve, run }: { season: Season; index: Map<string, Player>; squad: Player[]; scale: number; spendable: number; reserve: number; run: (text: string, fn: (s: Season) => Result) => void }) {
   const club = clubOf(season)
   const current = club.mentorPlayerId
   const [id, setId] = useState(current ?? '')
@@ -275,8 +278,8 @@ function MentorPicker({ season, index, squad, scale, purse, run }: { season: Sea
       <div className="text-[11px] text-slate-400">{currentName ? <>Mentoring <b className="text-white">{currentName}</b> right now.</> : 'Nobody is mentored yet — the first pick is free.'}</div>
       <div className="mt-1.5 flex items-center gap-2">
         <Dropdown label="Who to mentor" value={id} onChange={setId} placeholder="Pick a player…" options={squad.map((x) => ({ value: x.id, label: x.name, hint: String(overall(x)) }))} />
-        <button disabled={!p || p.id === current || purse < cost} className={btn}
-          onClick={() => p && run(cost ? `Mentor ${p.name} instead of ${currentName}, for ${cost} coins?` : `Mentor ${p.name}?`, (s) => setMentor(s, p.id, p.name, scale))}>
+        <button disabled={!p || p.id === current || spendable < cost} className={btn}
+          onClick={() => p && run(cost ? `Mentor ${p.name} instead of ${currentName}, for ${cost} coins?` : `Mentor ${p.name}?`, (s) => setMentor(s, p.id, p.name, scale, reserve))}>
           {current ? `Switch${cost ? ` · ${cost}` : ''}` : 'Pick · free'}
         </button>
       </div>
@@ -284,18 +287,18 @@ function MentorPicker({ season, index, squad, scale, purse, run }: { season: Sea
   )
 }
 
-function StatuePicker({ squad, done, price, purse, onBuild }: { squad: Player[]; done: string[]; price: number; purse: number; onBuild: (p: Player) => void }) {
+function StatuePicker({ squad, done, price, spendable, onBuild }: { squad: Player[]; done: string[]; price: number; spendable: number; onBuild: (p: Player) => void }) {
   const [id, setId] = useState('')
   const p = squad.find((x) => x.id === id)
   return (
     <div className="flex items-center gap-2">
       <Dropdown label="Who gets a statue" value={id} onChange={setId} placeholder="Pick a player…" options={squad.filter((x) => !done.includes(x.id)).map((x) => ({ value: x.id, label: x.name, hint: String(overall(x)) }))} />
-      <button disabled={!p || purse < price} className={btn} onClick={() => p && onBuild(p)}>Statue · {price}</button>
+      <button disabled={!p || spendable < price} className={btn} onClick={() => p && onBuild(p)}>Statue · {price}</button>
     </div>
   )
 }
 
-function Develop({ season, index, squad, scale, purse, run }: { season: Season; index: Map<string, Player>; squad: Player[]; scale: number; purse: number; run: (text: string, fn: (s: Season) => Result) => void }) {
+function Develop({ season, index, squad, scale, spendable, reserve, run }: { season: Season; index: Map<string, Player>; squad: Player[]; scale: number; spendable: number; reserve: number; run: (text: string, fn: (s: Season) => Result) => void }) {
   const [id, setId] = useState('')
   const [bowl, setBowl] = useState<BowlType>('medium')
   const club = clubOf(season)
@@ -325,7 +328,7 @@ function Develop({ season, index, squad, scale, purse, run }: { season: Season; 
                   {bowlNeeds(l) && (
                     <div className="w-32"><Dropdown small label="Kind of bowling" value={bowl} onChange={(v) => setBowl(v as BowlType)} options={(Object.keys(BOWL_NAME) as BowlType[]).map((b) => ({ value: b, label: BOWL_NAME[b] }))} /></div>
                   )}
-                  <button disabled={purse < l.price || done >= lessonsAllowed(club)} className={btn} onClick={() => run(`${p.name}: ${l.label.toLowerCase()} for ${l.price} coins?`, (s) => takeLesson(s, index, p.id, l, bowlNeeds(l) ? bowl : undefined))}>{l.price}</button>
+                  <button disabled={spendable < l.price || done >= lessonsAllowed(club)} className={btn} onClick={() => run(`${p.name}: ${l.label.toLowerCase()} for ${l.price} coins?`, (s) => takeLesson(s, index, p.id, l, bowlNeeds(l) ? bowl : undefined, reserve))}>{l.price}</button>
                 </div>
               ))}
             </div>
@@ -339,7 +342,7 @@ function Develop({ season, index, squad, scale, purse, run }: { season: Season; 
                 return (
                   <div key={a} className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 text-xs text-slate-200">{focusLabel(p, a)}{t.length > 0 && <span className="text-slate-500"> · may earn {t.join(' / ')}</span>}</span>
-                    <button disabled={purse < programmePrice(p, scale) || live.length >= programmeSlots(club) || live.some((g) => g.id === p.id)} className={btn} onClick={() => run(`Start a ${PROGRAMME_DAYS}-day programme for ${p.name} (${focusLabel(p, a).split(':')[0]}) for ${programmePrice(p, scale)} coins?`, (s) => startProgramme(s, index, p.id, a, scale))}>Train</button>
+                    <button disabled={spendable < programmePrice(p, scale) || live.length >= programmeSlots(club) || live.some((g) => g.id === p.id)} className={btn} onClick={() => run(`Start a ${PROGRAMME_DAYS}-day programme for ${p.name} (${focusLabel(p, a).split(':')[0]}) for ${programmePrice(p, scale)} coins?`, (s) => startProgramme(s, index, p.id, a, scale, reserve))}>Train</button>
                   </div>
                 )
               })}

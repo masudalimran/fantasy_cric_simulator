@@ -122,23 +122,6 @@ export function rolloverMarket(prev: MarketState, titlesByTeam: Record<string, n
 }
 
 
-/**
- * Extra yearly purse for the team you manage when it is behind the strongest team: the further behind, the more, and the
- * easier the difficulty, the bigger it is. It is the game's push, and it still has to be spent well: the climb comes from the signings.
- */
-const CATCH_UP: Record<Difficulty, number> = { easy: 24, normal: 14, hard: 6, legend: 0 }
-/** A team this many points of XI rating behind the best gets the full amount. */
-const CATCH_UP_GAP = 12
-
-export function catchUpIncome(season: Pick<Season, 'market' | 'myTeamId' | 'difficulty' | 'shifts'>, base: Map<string, Player>): number {
-  const m = season.market
-  const me = season.myTeamId
-  if (!m || !me) return 0
-  const strength = (ids: string[]) => ids.map((id) => base.get(id)).filter((p): p is Player => !!p).map((p) => overall(applyShift(p, season.shifts?.[p.id]))).sort((a, b) => b - a).slice(0, 11).reduce((s, x, _, xs) => s + x / xs.length, 0)
-  const mine = strength(m.squads[me] ?? [])
-  const best = Math.max(...Object.values(m.squads).map(strength))
-  return Math.round((CATCH_UP[season.difficulty ?? 'normal'] ?? 0) * Math.max(0, Math.min(1, (best - mine) / CATCH_UP_GAP)))
-}
 /** How much each player with room to grow gains over a year: a share of the gap to his potential, a little different for each. */
 export function developYouth(market: MarketState, shifts: Record<string, PlayerShift>, base: Map<string, Player>, seed: number): Record<string, PlayerShift> {
   const out: Record<string, PlayerShift> = { ...shifts }
@@ -206,7 +189,8 @@ export function myPrice(season: Season, playerId: string, price: number): number
   return m && m.pool.includes(playerId) && YOUTH_BY_ID.has(playerId) ? Math.max(1, Math.round(price * (1 + perkSum(season, 'youthCost')))) : price
 }
 
-export function signPlayer(season: Season, base: Map<string, Player>, teamId: string, playerId: string, date: string, dropId?: string, share = 1): Outcome {
+/** `reserve` is coins fenced off for next year's wages (see `careers.ts`'s `spendable`): pass it only for your own team, never for the computer's. */
+export function signPlayer(season: Season, base: Map<string, Player>, teamId: string, playerId: string, date: string, dropId?: string, share = 1, reserve = 0): Outcome {
   const m = season.market
   const player = base.get(playerId)
   if (!m || !player) return deny(season, 'That player is not available.')
@@ -221,7 +205,8 @@ export function signPlayer(season: Season, base: Map<string, Player>, teamId: st
   if (lock) return deny(season, `${player.name} only just joined his team. He cannot be moved until ${lock}.`)
   const price = Math.max(1, Math.round((unsigned ? (teamId === season.myTeamId ? myPrice(season, playerId, m.asking[playerId] ?? marketValue(player)) : (m.asking[playerId] ?? marketValue(player))) : askingFromTeam(season, base, owner as string, playerId)) * share))
   const refund = dropId ? refundOf(season, base, teamId, dropId) : 0
-  if ((m.budgets[teamId] ?? 0) + refund < price) return deny(season, `Not enough coins. He costs ${price} and you have ${m.budgets[teamId] ?? 0}.`)
+  const spendable = (m.budgets[teamId] ?? 0) - reserve
+  if (spendable + refund < price) return deny(season, `Not enough coins to spend without touching next year's wages. He costs ${price} and you have ${Math.max(0, spendable)} free to spend.`)
   if (squad.length >= SQUAD_CAP && !dropId) return deny(season, `Your squad is full (${SQUAD_CAP}). Release someone first.`)
   if (dropId && !squad.includes(dropId)) return deny(season, 'You can only release someone from your own squad.')
 

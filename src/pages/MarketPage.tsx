@@ -15,7 +15,8 @@ import { originOf } from '../data/origin'
 import { daysBetween, formatDate } from '../season/dates'
 import { windowOfDate, acceptOffer, askingFromTeam, declineOffer, marketValue, nextWindow, openWindow, playerIndex, recentForm, refundOf, releasePlayer, signPlayer, lockedUntil, myPrice, SQUAD_CAP, SQUAD_FLOOR } from '../season/market'
 import { applyShift } from '../season/progression'
-import { feeOf, projectedBill, projectedIncome, purseCap, retireYearOf } from '../season/careers'
+import { feeOf, projectedBill, purseCap, retireYearOf, spendable } from '../season/careers'
+import { seasonEarnings } from '../season/payout'
 import { scaleOf, upkeepOf } from '../season/club'
 import { paths } from '../routes'
 import { selectSeason, selectSession, useStore, useTeams } from '../store/useStore'
@@ -76,10 +77,11 @@ export function MarketPage() {
   const purse = market.budgets[season.myTeamId] ?? 0
   const squadIds = market.squads[season.myTeamId] ?? []
   const outlook = projectedBill(season, index)
-  const income = projectedIncome(season, outlook.total)
-  // what the books should show at the turn of the year (the same sum the year end does, without titles and catch-up money)
+  const freeToSpend = spendable(season, index)
+  const earnedThisSeason = seasonEarnings(season, season.myTeamId)
+  // what the purse should carry into next year if nothing else changes (the wages and club upkeep come out of what has already been earned)
   const clubUpkeep = upkeepOf(market.club, scaleOf(outlook.total)).reduce((n, [, v]) => n + v, 0)
-  const nextBudget = Math.min(purseCap(outlook.total, true), purse + income.income - outlook.total - clubUpkeep)
+  const nextBudget = Math.min(purseCap(outlook.total, true), purse - outlook.total - clubUpkeep)
   const shown = (p: Player) => applyShift(p, season.shifts?.[p.id])
   const worth = (p: Player) => marketValue(p, recentForm(season, p.id), season.shifts?.[p.id])
 
@@ -97,7 +99,7 @@ export function MarketPage() {
     setUndo(null)
   }
   const attempt = (p: Player, from: string | null, price: number, dropId?: string) => {
-    const out = signPlayer(season, index, season.myTeamId as string, p.id, today, dropId)
+    const out = signPlayer(season, index, season.myTeamId as string, p.id, today, dropId, 1, outlook.total)
     if (out.error) { setNotice(out.error); return }
     updateSeason(() => out.season)
     offerUndo(`Signed ${p.name} for ${price} coins.`, season, out.season)
@@ -140,7 +142,7 @@ export function MarketPage() {
   }
 
   const buyBtn = (p: Player, price: number, from: string | null, disabledWhy?: string) => {
-    const why = disabledWhy ?? (!win ? 'Market closed' : price > purse && squadIds.length < SQUAD_CAP ? 'Too expensive' : null)
+    const why = disabledWhy ?? (!win ? 'Market closed' : price > freeToSpend && squadIds.length < SQUAD_CAP ? 'Not enough free to spend' : null)
     return (
       <button
         disabled={!!why} onClick={() => setConfirm({ kind: 'buy', player: shown(p), from: from ? (teams.get(from) ?? null) : null, price })} title={why ?? `Sign him for ${price} coins`}
@@ -189,24 +191,24 @@ export function MarketPage() {
             </p>
           </div>
           <div className="flex items-center gap-4 text-center">
-            <div title="What you can spend on players right now"><div className={`font-display text-4xl leading-none ${purse < 0 ? 'text-red-300' : 'text-amber-300'}`}>{purse}</div><div className="text-[11px] uppercase tracking-wider text-slate-400">budget</div></div>
-            <div title="What the squad you have now will cost in wages next year, with each player's raise, if nobody leaves"><div className="font-display text-4xl leading-none text-sky-200">{outlook.total}</div><div className="text-[11px] uppercase tracking-wider text-slate-400">wages next yr</div></div>
+            <div title="Your purse, minus next year's wages, which are fenced off automatically"><div className={`font-display text-4xl leading-none ${freeToSpend <= 0 ? 'text-red-300' : 'text-amber-300'}`}>{freeToSpend}</div><div className="text-[11px] uppercase tracking-wider text-slate-400">free to spend</div></div>
+            <div title="What the squad you have now will cost in wages next year, with each player's raise, if nobody leaves — reserved, not spendable"><div className="font-display text-4xl leading-none text-sky-200">{outlook.total}</div><div className="text-[11px] uppercase tracking-wider text-slate-400">reserved for wages</div></div>
             <div><div className={`font-display text-4xl leading-none ${squadIds.length >= SQUAD_CAP ? 'text-red-300' : 'text-white'}`}>{squadIds.length}<span className="text-xl text-slate-500">/{SQUAD_CAP}</span></div><div className="text-[11px] uppercase tracking-wider text-slate-400">squad</div></div>
           </div>
         </div>
-        {/* this year's money in one line: what you have, what the year should earn, the wages that come out of it, and what is left to start next year with */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-black/25 px-3 py-2 text-[13px] tabular-nums text-slate-300" title="At the turn of the year your earnings come in, next year's wages are paid out of them and what is left is next year's budget (it is capped, and titles and any catch-up money are not counted here)">
-          <span>Budget <b className="text-amber-300">{purse}</b></span>
-          <span className="text-slate-500">+</span>
-          <span>earnings this year <b className="text-emerald-300">~{income.income}</b></span>
+        {/* this year's money in one line: your purse, what it already includes from matches this season, what next year's wages hold back, and what is actually free */}
+        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-black/25 px-3 py-2 text-[13px] tabular-nums text-slate-300" title="Coins arrive every match now (a base match-day payment, a win bonus, more for a crowd-pleasing win); next year's wages are always set aside first, releasing a player frees up some of the reserve and signing one adds to it">
+          <span>Purse <b className="text-amber-300">{purse}</b></span>
+          <span className="text-slate-500">(</span>
+          <span>earned this season <b className="text-emerald-300">+{earnedThisSeason}</b></span>
+          <span className="text-slate-500">)</span>
           <span className="text-slate-500">−</span>
-          <span>wages <b className="text-sky-200">{outlook.total}</b></span>
-          {clubUpkeep > 0 && <><span className="text-slate-500">−</span><span>club upkeep <b className="text-sky-200">{clubUpkeep}</b></span></>}
+          <span>reserved for wages <b className="text-sky-200">{outlook.total}</b></span>
           <span className="text-slate-500">=</span>
-          <span>next year's budget <b className={nextBudget < 0 ? 'text-red-300' : 'text-white'}>~{nextBudget}</b></span>
+          <span>free to spend <b className={freeToSpend <= 0 ? 'text-red-300' : 'text-white'}>{freeToSpend}</b></span>
         </div>
         <Link to={paths.club} className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 underline-offset-2 hover:underline">🏗️ Spend coins on your club: buildings, coaches, scouts, boosts ›</Link>
-        {/* the books of the year that just ended: what came in, what the wages took, and what was left */}
+        {/* the books of the year that just ended: what the wages took, what the cap cut, and what was left */}
         {market.report && market.report.year === season.year && (() => {
           const r = market.report
           const trimmed = r.uncapped !== undefined ? Math.max(0, r.uncapped - r.after) : 0
@@ -215,12 +217,11 @@ export function MarketPage() {
             <details className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-400/5 px-3 py-2 text-sm" open>
               <summary className="cursor-pointer font-semibold text-emerald-200">Last year's books ({r.year - 1}): wages paid <b className="text-red-300">−{r.bill}</b></summary>
               <div className="mt-2 grid gap-x-4 gap-y-1 tabular-nums sm:grid-cols-2">
-                <div className="flex justify-between"><span className="text-slate-400">Budget before</span><b className="text-white">{r.before}</b></div>
-                <div className="flex justify-between"><span className="text-slate-400">+ Earnings{r.catchUp ? ` (incl. ${r.catchUp} catch-up)` : ''}</span><b className="text-emerald-300">+{r.income}</b></div>
+                <div className="flex justify-between"><span className="text-slate-400">Purse before (already includes the year's match earnings)</span><b className="text-white">{r.before}</b></div>
                 <div className="flex justify-between"><span className="text-slate-400">− Wages paid to your squad</span><b className="text-red-300">−{r.bill}</b></div>
                 {(r.upkeep ?? []).length > 0 && <div className="flex justify-between"><span className="text-slate-400">− Club upkeep ({(r.upkeep ?? []).map(([n, v]) => `${n} ${v}`).join(', ')})</span><b className="text-red-300">−{(r.upkeep ?? []).reduce((n, [, v]) => n + v, 0)}</b></div>}
-                {trimmed > 0 && <div className="flex justify-between"><span className="text-slate-400">− Cut by the budget cap</span><b className="text-red-300">−{trimmed}</b></div>}
-                <div className="flex justify-between border-t border-white/10 pt-1 sm:col-span-2"><span className="font-semibold text-slate-200">= New budget</span><b className="text-amber-300">{r.after}</b></div>
+                {trimmed > 0 && <div className="flex justify-between"><span className="text-slate-400">− Cut by the purse cap</span><b className="text-red-300">−{trimmed}</b></div>}
+                <div className="flex justify-between border-t border-white/10 pt-1 sm:col-span-2"><span className="font-semibold text-slate-200">= New purse</span><b className="text-amber-300">{r.after}</b></div>
               </div>
               {wages.length > 0 && (
                 <details className="mt-2 text-xs text-slate-400">
@@ -233,8 +234,8 @@ export function MarketPage() {
         })()}
         <details className="mt-2 text-xs text-slate-400">
           <summary className="cursor-pointer font-semibold text-slate-300">How the money works</summary>
-          <p className="mt-1"><b className="text-amber-300">Budget</b> ({purse}) is what you have to spend on players today. <b className="text-sky-200">Wages next year</b> ({outlook.total}) is what your current players will cost for the whole of next year, with the raise each is expected to get (young players are rising, a veteran about to retire costs more to keep). It assumes nobody leaves.</p>
-          <p className="mt-1">At the end of the year your team earns money and the wages are paid out of it. How much depends on how you played: a team that mostly loses earns about 1.5 times its wages, a middling one about 2 times, and one that wins most of its games 3 to 5 times, with a little more for every title. What is left is yours to spend. This year you have won <b className="text-white">{Math.round(income.score * 100)}%</b>, which would earn about <b className="text-emerald-300">{income.income}</b> ({income.multiple.toFixed(1)} times the wages), so about <b className={income.income - outlook.total < 0 ? 'text-red-300' : 'text-emerald-300'}>{income.income - outlook.total >= 0 ? '+' : ''}{income.income - outlook.total}</b> after paying them. Budget left over carries on to next year.</p>
+          <p className="mt-1">Coins arrive every match: a base match-day payment for both sides, a win bonus, and more for a genuinely crowd-pleasing win (a big margin, a fast finish, plenty of boundaries). A side having a poor season gets a little extra too. You have earned <b className="text-emerald-300">{earnedThisSeason}</b> from matches so far this year.</p>
+          <p className="mt-1"><b className="text-sky-200">Reserved for wages</b> ({outlook.total}) is what your current players will cost for the whole of next year, with the raise each is expected to get (young players are rising, a veteran about to retire costs more to keep). It assumes nobody leaves, and it is always set aside first: releasing a player frees some of it up, signing one uses more of it. <b className="text-amber-300">Free to spend</b> ({freeToSpend}) is your purse minus that reserve — spending it never risks next year's wages. At the turn of the year the bill is paid out of whatever you have earned, and what's left (about <b className={nextBudget < 0 ? 'text-red-300' : 'text-white'}>{nextBudget}</b> on current form) carries into next season.</p>
         </details>
         {win && <details className="mt-2 text-xs text-slate-400"><summary className="cursor-pointer font-semibold text-slate-300">How it works</summary><p className="mt-1">A full squad ({SQUAD_CAP}) has to release someone to sign someone. Releasing pays 70% of what another team would charge for him. Computer teams are shopping too.</p><p className="mt-1">Careers last 7 to 10 years: then a veteran retires, unless you pay a higher fee to keep him, and a young graduate takes his place.</p></details>}
       </div>

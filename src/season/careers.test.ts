@@ -1,20 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import { overall } from '../data/builders'
 import { BUILT_IN_TEAMS } from '../data/teams'
-import { boardBailout, contractsPending, extendVeteran, generateYouth, incomeMultiple, letGo, projectedBill, projectedIncome, retireVeteran, retireYearOf, yearEnd } from './careers'
+import { boardBailout, contractsPending, extendVeteran, generateYouth, letGo, projectedBill, retireVeteran, retireYearOf, spendable, yearEnd } from './careers'
 import { generateSeason } from './generate'
 import { playerIndex, SQUAD_FLOOR } from './market'
 import { applyShift } from './progression'
+import { recordResult, simulateFixture } from './results'
 import type { Season } from './types'
 
 const teams = BUILT_IN_TEAMS
 const start = (): Season => generateSeason({ year: 2030, teams, seed: 77, myTeamId: 'bleach', difficulty: 'normal' })
 
-/** One turn of the year, the way the review page does it. */
+/** Plays every fixture this season (coins now come from matches, not from the turn of the year alone — every real yearEnd is reached this way). */
+function playSeason(s: Season): Season {
+  const teamMap = new Map(teams.map((t) => [t.id, t]))
+  let cur = s
+  for (const f of cur.fixtures) { if (!cur.results[f.id] && f.homeId && f.awayId) cur = recordResult(cur, simulateFixture(cur, f, teamMap), teamMap) }
+  return cur
+}
+
+/** One turn of the year, the way the review page does it: the season is played out first, the same as real play. */
 function turn(s: Season, seed: number): Season {
-  const base = playerIndex(teams, s.market)
-  const out = yearEnd({ season: s, base, titles: {}, seed, catchUp: 0 })
-  return generateSeason({ year: s.year + 1, teams, seed, myTeamId: s.myTeamId, difficulty: s.difficulty, shifts: out.shifts, market: out.market })
+  const played = playSeason(s)
+  const base = playerIndex(teams, played.market)
+  const out = yearEnd({ season: played, base, seed })
+  return generateSeason({ year: played.year + 1, teams, seed, myTeamId: played.myTeamId, difficulty: played.difficulty, shifts: out.shifts, market: out.market })
 }
 
 describe('careers, fees and the yearly budget', () => {
@@ -88,45 +98,37 @@ describe('careers, fees and the yearly budget', () => {
     expect(cut.season.market!.budgets.bleach).toBeGreaterThan(500)
   })
 
-  it('income is a multiple of the wage bill that grows with winning: 1.5x losing, 2x middling, 3-5x winning', () => {
-    expect(incomeMultiple(0.2)).toBe(1.5)
-    expect(incomeMultiple(0.5)).toBe(2)
-    expect(incomeMultiple(0.65)).toBe(3)
-    expect(incomeMultiple(0.85)).toBe(4)
-    expect(incomeMultiple(1)).toBe(5)
-    expect(incomeMultiple(0.5, 2)).toBeCloseTo(2.6)
-    expect(incomeMultiple(1, 3)).toBe(5)
-  })
-
-  it('shows the wages for next year for a career that has no fees saved yet (an older save)', () => {
+  it('shows the wages for next year for a career that has no fees saved yet (an older save), and what is free to spend', () => {
     const s = start()
     const base = playerIndex(teams, s.market)
     expect(s.market!.fees).toBeUndefined()
     const out = projectedBill(s, base)
     expect(out.rows).toHaveLength(s.market!.squads.bleach.length)
     expect(out.total).toBeGreaterThan(30)
-    expect(projectedIncome(s, out.total).income).toBe(Math.round(out.total * 2)) // nothing played yet: middling
+    expect(spendable(s, base)).toBe(Math.max(0, (s.market!.budgets.bleach ?? 0) - out.total))
   })
 
-  it('wages alone never force anyone to release a player, even a team that loses every game', () => {
+  it('a team earns from its matches even on a poor season, nobody is force-released by the turn of the year, and a bailout catches any shortfall', () => {
     let s = start()
     for (let y = 0; y < 10; y++) {
-      const out = yearEnd({ season: s, base: playerIndex(teams, s.market), titles: {}, seed: 40 + y, catchUp: 0, scoreOf: () => 0 })
-      expect(out.mine?.released).toEqual([])
-      for (const [id, b] of Object.entries(out.market.budgets)) expect(b, id + ' in ' + (s.year + 1)).toBeGreaterThanOrEqual(0)
-      s = generateSeason({ year: s.year + 1, teams, seed: 40 + y, myTeamId: s.myTeamId, difficulty: s.difficulty, shifts: out.shifts, market: { ...out.market, pending: undefined } })
+      s = playSeason(s)
+      const out = yearEnd({ season: s, base: playerIndex(teams, s.market), seed: 40 + y })
+      expect(out.mine?.released).toEqual([]) // the turn of the year never force-releases your own players
+      // the board bails out any shortfall, the same way the game does, before the next season starts
+      const budgets = { ...out.market.budgets, ...((out.market.budgets.bleach ?? 0) < 0 ? { bleach: 0 } : {}) }
+      for (const [id, b] of Object.entries(budgets)) expect(b, id + ' in ' + (s.year + 1)).toBeGreaterThanOrEqual(0)
+      s = generateSeason({ year: s.year + 1, teams, seed: 40 + y, myTeamId: s.myTeamId, difficulty: s.difficulty, shifts: out.shifts, market: { ...out.market, budgets, pending: undefined } })
     }
   })
 
-  it('your books of the year are kept: every wage, the earnings, and what the cap cut', () => {
-    const s = start()
-    const out = yearEnd({ season: s, base: playerIndex(teams, s.market), titles: {}, seed: 5, catchUp: 7, scoreOf: () => 0.9 })
+  it('your books of the year are kept: every wage, and what the cap cut', () => {
+    const s = playSeason(start())
+    const out = yearEnd({ season: s, base: playerIndex(teams, s.market), seed: 5 })
     const r = out.mine!
     expect(r.wages!.length).toBeGreaterThan(10)
     expect(r.wages!.reduce((a, [, fee]) => a + fee, 0)).toBe(r.bill)
-    expect(r.catchUp).toBe(7)
-    expect(r.income).toBeGreaterThan(r.bill)
-    expect(r.uncapped).toBe(r.before + r.income - r.bill)
+    const upkeepTotal = (r.upkeep ?? []).reduce((n, [, v]) => n + v, 0)
+    expect(r.uncapped).toBe(r.before - r.bill - upkeepTotal)
     expect(r.after).toBeLessThanOrEqual(r.uncapped!)
     expect(out.market.report).toEqual(r)
   })

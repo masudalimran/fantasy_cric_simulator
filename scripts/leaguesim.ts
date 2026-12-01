@@ -44,7 +44,7 @@ for (let y = 0; y < YEARS; y++) {
   const purses = teams.map((t) => s.market!.budgets[t.id] ?? 0)
   for (const t of teams) wealth[t.id] = (wealth[t.id] ?? 0) + (s.market!.budgets[t.id] ?? 0)
   console.log(`${s.year} | ${avg(strength).toFixed(1)} (sd ${sd(strength).toFixed(1)}, ${Math.min(...strength).toFixed(0)}-${Math.max(...strength).toFixed(0)}) | ${Math.max(...all)} | ${all.filter((r) => r >= 90).length} | ${(strongW * 100).toFixed(0)}% vs ${(weakW * 100).toFixed(0)}% | ${avg(purses).toFixed(0)} / ${Math.max(...purses)} / ${Math.min(...purses)} | ${total ? (top3 / total * 100).toFixed(0) : 0}% of ${total}`)
-  const out = yearEnd({ season: s, base: idx, titles, seed: SEED + y, catchUp: 0 })
+  const out = yearEnd({ season: s, base: idx, seed: SEED + y })
   s = generateSeason({ year: s.year + 1, teams, seed: SEED + y + 1, myTeamId: null, difficulty: 'normal', shifts: out.shifts, market: { ...out.market, pending: undefined } })
 }
 

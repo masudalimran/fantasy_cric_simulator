@@ -5,6 +5,7 @@ import { paths } from '../routes'
 import { DIFFICULTIES } from '../engine/types'
 import { selectSeason, selectSession, useStore, useViewedSeason } from '../store/useStore'
 import { gradePlayedMatches } from '../season/progression'
+import { backfillSeasonPayouts } from '../season/payout'
 import { ensureTreeVersion } from '../season/level'
 import { cpuCoachingMissing } from '../season/coaching'
 import { quickNudge } from '../season/club'
@@ -54,6 +55,8 @@ export function CareerLayout() {
   useEffect(() => { if (season && (!season.market || !season.windows || !season.coaches || cpuCoachingMissing(season))) ensureMarket() }, [season?.id, !!season?.market, !!season?.windows, !!season?.coaches, season && cpuCoachingMissing(season)]) // sets up the market, the coaches and the computer's coaching instructions in careers saved before they existed // eslint-disable-line react-hooks/exhaustive-deps
   // A career started before ratings changed with every match is caught up once, from the matches already played.
   useEffect(() => { if (season && !season.graded) updateSeason((s) => gradePlayedMatches(s, baseTeams)) }, [season?.graded, season?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Coins now arrive every match instead of once a year: a season already under way is paid, once, for the matches it already played before this existed, so it is never left short going into its own year-end.
+  useEffect(() => { if (season && !season.payoutBackfilled) updateSeason(backfillSeasonPayouts) }, [season?.payoutBackfilled, season?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // The passive tree grew (TREE_VERSION bumped): any perks already taken no longer mean what they used to, so they are reset for free, once.
   useEffect(() => {
     if (season?.market && session && (season.market.club?.treeVersion ?? 1) !== TREE_VERSION) {

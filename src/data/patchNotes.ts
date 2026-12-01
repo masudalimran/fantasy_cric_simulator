@@ -28,6 +28,19 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-pay-per-match',
+    date: '2026-12-01',
+    title: 'Coins every match, and a safer wage reserve',
+    tagline: 'Pay day moved from once a year to every match, and next season’s wages are fenced off automatically.',
+    color: '#34d399',
+    items: [
+      { icon: '💰', title: 'Coins every match', text: 'Your club now earns coins after every match instead of once a year at the turn of the season: a base match-day payment, a win bonus, and more for a genuinely crowd-pleasing win (a big margin, a fast finish, plenty of boundaries). A team having a poor season gets a little extra help too.' },
+      { icon: '🛡️', title: "Next year's wages are set aside automatically", text: "The Market and Club pages now show your purse, what is reserved for next year's wages, and what is actually free to spend, as three honest numbers. Releasing a player frees some of the reserve; signing one uses more of it. You can never spend your way into a bill you cannot pay." },
+      { icon: '📈', title: 'Youth and new signings grow faster', text: 'A young or newly-signed talent climbs much faster towards 90 now, from any route (the youth pool, an academy graduate, or a scouted prodigy). Past 90 he grows at the same rate as everyone else — and that shared rate, for every player, is faster than it used to be.' },
+      { icon: '📖', title: '"What these words mean"', text: 'The passive tree now has a button that spells out the exact number behind every vague word a perk uses — veteran, settling in, under pressure, a set batsman, and more — in one place.' },
+    ],
+  },
+  {
     id: '2026-12-tree-grows',
     date: '2026-12-01',
     title: 'The passive tree grows',

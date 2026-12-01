@@ -37,7 +37,7 @@ export function ContractsGate() {
           <h2 className="font-display text-4xl leading-none tracking-wide text-white">{pending.length > 0 ? 'Veterans at the end of the road' : 'The books do not balance'}</h2>
           {report && (
             <p className="mt-2 text-sm text-slate-300">
-              Last year the team earned <b className="text-emerald-300">+{report.income}</b> and the squad cost <b className="text-red-300">−{report.bill}</b>. The purse is <b className={purse < 0 ? 'text-red-300' : 'text-amber-300'}>{purse}</b> coins.
+              The squad cost <b className="text-red-300">−{report.bill}</b> for the year, against what it earned match by match. The purse is <b className={purse < 0 ? 'text-red-300' : 'text-amber-300'}>{purse}</b> coins.
             </p>
           )}
           {notice && <div className="mt-2 rounded-lg border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-sm text-amber-100" role="status">{notice}</div>}

@@ -268,3 +268,28 @@ export const xpFor = (level: number): number => 40 + 6 * level
 export function canTake(node: TreeNode, taken: ReadonlySet<string>): boolean {
   return !taken.has(node.id) && (node.row === 0 || node.req.some((r) => taken.has(r)))
 }
+
+/**
+ * Every vague word a perk or a match rule uses, with the exact number behind it, so nothing is left to a feeling.
+ * Shown as a "What these words mean" sheet from the tree page. Keep this the one place these numbers are written
+ * down in plain words — if a constant here changes, update the number in this list too.
+ */
+export interface GlossaryTerm { term: string; def: string }
+export const TERM_GLOSSARY: GlossaryTerm[] = [
+  { term: 'Youth / rookie / academy', def: 'Any player from the youth pool, an academy graduate, or anyone else with a hidden potential rating — rated below 90 overall. Once he reaches 90 he grows at the same rate as everyone else.' },
+  { term: 'Veteran', def: 'A player with 2 seasons or fewer left in his career, for perks. (On the Market page, "veteran" just means "not from the youth pool" — a different, looser use of the word for scouting trips only.)' },
+  { term: 'Settling in', def: "His first 5 matches since joining your squad." },
+  { term: 'Debut', def: 'His very first match for you.' },
+  { term: 'Oldest', def: 'The player in your XI with the fewest seasons left in his career.' },
+  { term: 'A set batsman', def: '20 balls faced or more, this innings.' },
+  { term: 'A new batsman', def: 'Fewer than 12 balls faced, this innings.' },
+  { term: 'Under pressure', def: 'The required run rate is 50% above par, or 2 or more wickets have fallen in the last 2 overs.' },
+  { term: 'On a streak', def: 'Your side has won its last 3 matches.' },
+  { term: 'A big match', def: 'A final or another knockout match.' },
+  { term: 'A home game', def: 'The fixture is played at your ground.' },
+  { term: 'A turning or seaming pitch', def: "The pitch's spin or pace-help figure is a quarter or more." },
+  { term: 'Pace battery / Spin twins', def: '2 or more bowlers of that kind in your XI.' },
+  { term: 'Crowd-pleasing (match pay)', def: 'A bigger winning margin, a faster finish (more balls to spare), or more boundaries, each add a little more to the win bonus.' },
+  { term: 'Struggling (match pay)', def: 'Win rate under 45% so far this season: your base match-day pay gets a little bigger, scaled by difficulty.' },
+  { term: 'Free to spend', def: 'Your purse, minus next year’s projected wage bill — that reserve is set aside automatically so spending never risks next season’s wages.' },
+]

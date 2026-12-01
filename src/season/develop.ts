@@ -59,7 +59,7 @@ function lessonEffects(p: Player, lesson: Lesson, tier: number): Partial<Record<
   return r === 'WK' ? { fielding: lift } : r === 'BAT' ? { technique: lift } : r === 'BOWL' ? { accuracy: lift } : { power: Math.round(lift / 2), variation: Math.round(lift / 2) }
 }
 
-export function takeLesson(season: Season, base: Map<string, Player>, playerId: string, lesson: Lesson, chosenBowl?: BowlType): Result {
+export function takeLesson(season: Season, base: Map<string, Player>, playerId: string, lesson: Lesson, chosenBowl?: BowlType, reserve = 0): Result {
   const me = season.myTeamId
   const m = season.market
   if (!me || !m || !m.squads[me]?.includes(playerId)) return deny(season, 'He is not in your squad.')
@@ -69,7 +69,8 @@ export function takeLesson(season: Season, base: Map<string, Player>, playerId: 
   const club = clubOf(season)
   const done = club.year === season.year ? club.retrains ?? 0 : 0
   if (done >= lessonsAllowed(club)) return deny(season, `Your coaches can give ${lessonsAllowed(club)} lessons a year. A better training ground allows more.`)
-  if ((m.budgets[me] ?? 0) < lesson.price) return deny(season, `Not enough coins. It costs ${lesson.price} and you have ${m.budgets[me] ?? 0}.`)
+  const spendable = (m.budgets[me] ?? 0) - reserve
+  if (spendable < lesson.price) return deny(season, `Not enough coins to spend without touching next year's wages. It costs ${lesson.price} and you have ${Math.max(0, spendable)} free to spend.`)
   const rng = new Rng((season.seed ^ hashStr(`lesson:${playerId}:${season.year}:${season.today}:${lesson.label}`) ^ Math.imul(done + 1, 2654435761)) >>> 0)
   const odds = lessonOdds(club).map((o) => o.odds)
   let tier = rng.weighted(odds)
@@ -144,7 +145,7 @@ const TRAIT_OF: Partial<Record<AttrKey, (p: Player) => Trait[]>> = {
 export const traitsLeft = (p: Player, attr: AttrKey): Trait[] => (TRAIT_OF[attr]?.(p) ?? []).filter((t) => !p.traits.includes(t))
 export const traitChance = (club: ClubState | undefined): number => Math.min(85, TRAIT_BASE + TRAIT_STEP * (club?.pityTrait ?? 0))
 
-export function startProgramme(season: Season, base: Map<string, Player>, playerId: string, attr: AttrKey, scale: number): Result {
+export function startProgramme(season: Season, base: Map<string, Player>, playerId: string, attr: AttrKey, scale: number, reserve = 0): Result {
   const me = season.myTeamId
   const m = season.market
   const club = clubOf(season)
@@ -155,7 +156,8 @@ export function startProgramme(season: Season, base: Map<string, Player>, player
   if (live.length >= programmeSlots(club)) return deny(season, `Your coaches are busy: ${programmeSlots(club)} programme${programmeSlots(club) === 1 ? '' : 's'} at a time. A better training ground allows more.`)
   if (live.some((x) => x.id === playerId)) return deny(season, `${p.name} is already on a programme.`)
   const price = programmePrice(p, scale)
-  if ((m.budgets[me] ?? 0) < price) return deny(season, `Not enough coins. It costs ${price} and you have ${m.budgets[me] ?? 0}.`)
+  const spendable = (m.budgets[me] ?? 0) - reserve
+  if (spendable < price) return deny(season, `Not enough coins to spend without touching next year's wages. It costs ${price} and you have ${Math.max(0, spendable)} free to spend.`)
   const prog = { id: playerId, attr, from: season.today, to: addDays(season.today, PROGRAMME_DAYS), gained: 0, cap: programmeCap(club) }
   return { season: { ...season, market: { ...m, club: { ...club, programmes: [...(club.programmes ?? []).filter((x) => x.to > addDays(season.today, -30)), prog] }, budgets: { ...m.budgets, [me]: (m.budgets[me] ?? 0) - price } } }, message: `${p.name} starts a ${PROGRAMME_DAYS}-day programme: ${focusLabel(p, attr).split(':')[0].toLowerCase()}.` }
 }

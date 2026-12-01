@@ -15,9 +15,9 @@ import { randomSeed } from '../engine/rng'
 import { paths } from '../routes'
 import { generateSeason } from '../season/generate'
 import { buildReview, winRate } from '../season/review'
-import { competitionStatus, seasonComplete } from '../season/results'
+import { seasonComplete } from '../season/results'
 import { yearEnd } from '../season/careers'
-import { catchUpIncome, playerIndex } from '../season/market'
+import { playerIndex } from '../season/market'
 import type { PlayerChange, PlayerReview, SeasonReview } from '../season/types'
 import { selectSeason, selectSession, useStore, useTeams } from '../store/useStore'
 
@@ -116,10 +116,8 @@ export function ReviewPage() {
     let shifts = season.shifts
     let market = season.market
     if (market) {
-      const titles: Record<string, number> = {}
-      for (const c of season.competitions) { if (c.kind === 'series') continue; const w = competitionStatus(season, c).champion; if (w) titles[w] = (titles[w] ?? 0) + 1 }
       const index = playerIndex(baseTeams, market)
-      const out = yearEnd({ season, base: index, titles, seed, catchUp: catchUpIncome(season, index) })
+      const out = yearEnd({ season, base: index, seed })
       shifts = out.shifts
       market = out.market
     }

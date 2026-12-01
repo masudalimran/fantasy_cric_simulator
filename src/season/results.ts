@@ -11,6 +11,7 @@ import { applyMatchChanges, sessionTeam } from './progression'
 import { buildReel } from './reel'
 import { fastestFiftyOf } from './stories'
 import { cpuSelections, formTable } from './selection'
+import { matchPayout } from './payout'
 import type { Competition, Fixture, MatchSummary, RawSummary, Season, Slot, TableRow, TeamScore } from './types'
 
 /** Same fixture, same seed: a replay or a quick sim of a fixture always plays out identically. */
@@ -55,7 +56,11 @@ export function summarizeMatch(match: Match, fixture: Fixture, tieBreakSeed: num
   const fast = [...quickest]
   const motm = computeAwards(match).motm
   const duels = duelsOf(match.innings.flatMap((i) => i.log))
-  return { duels, six, fast, played: match.sides.flatMap((s) => s.xi.map((p) => p.id)), fixtureId: fixture.id, winnerId, text, margin: superOver ? null : (r.margin?.type ?? null), scores, superOver, ...(r.draw ? { draw: true } : {}), ...(match.format === 'test' ? { test: { days: match.clock?.day ?? 5, innings: match.innings.map((i) => ({ teamId: match.sides[i.battingSide].team.id, runs: i.runs, wickets: i.wickets, balls: i.legalBalls, ...(i.declared ? { declared: true } : {}), ...(i.followOn ? { followOn: true } : {}) })) } } : {}), playerOfMatchId: motm?.id ?? null, motmNote: motm?.line, bat, bowl, reel: buildReel(match.innings), ff: fastestFiftyOf(match.innings) }
+  return {
+    duels, six, fast, played: match.sides.flatMap((s) => s.xi.map((p) => p.id)), fixtureId: fixture.id, winnerId, text,
+    margin: superOver ? null : (r.margin?.type ?? null), marginValue: superOver ? undefined : r.margin?.value, ballsLeft: superOver ? undefined : r.margin?.ballsLeft,
+    scores, superOver, ...(r.draw ? { draw: true } : {}), ...(match.format === 'test' ? { test: { days: match.clock?.day ?? 5, innings: match.innings.map((i) => ({ teamId: match.sides[i.battingSide].team.id, runs: i.runs, wickets: i.wickets, balls: i.legalBalls, ...(i.declared ? { declared: true } : {}), ...(i.followOn ? { followOn: true } : {}) })) } } : {}), playerOfMatchId: motm?.id ?? null, motmNote: motm?.line, bat, bowl, reel: buildReel(match.innings), ff: fastestFiftyOf(match.innings),
+  }
 }
 
 export function simulateFixture(season: Season, fixture: Fixture, teams: Map<string, Team>): RawSummary {
@@ -180,9 +185,14 @@ export function recordResult(season: Season, raw: RawSummary, teams?: Map<string
     ff: raw.ff ? [idx(raw.ff[0]), raw.ff[1]] : undefined,
   }
   const fixture = season.fixtures.find((f) => f.id === raw.fixtureId)
-  const next = { ...season, roster, results: { ...season.results, [summary.fixtureId]: summary } }
+  // coins for this match, both sides (a base match-day payment, a win bonus, a crowd-pleasing kicker) — see payout.ts
+  const payout = matchPayout(season, raw, fixture)
+  const market: Season['market'] = season.market && Object.keys(payout).length
+    ? { ...season.market, budgets: Object.entries(payout).reduce((b, [id, amt]) => ({ ...b, [id]: (b[id] ?? 0) + amt }), { ...season.market.budgets }) }
+    : season.market
+  const next: Season = { ...season, roster, results: { ...season.results, [summary.fixtureId]: summary }, market }
   // with the teams to hand, every player in the match is graded and his ratings move a little
-  let graded = next
+  let graded: Season = next
   if (teams && fixture) {
     const pair = new Map<string, Team>()
     for (const id of [fixture.homeId, fixture.awayId]) { const t = id ? teams.get(id) : undefined; if (t && id) pair.set(id, sessionTeam(t, season)) } // the ratings the match was played with

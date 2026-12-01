@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Sheet } from '../components/Sheet'
 import { useLevel } from '../components/LevelBadge'
-import { BRANCHES, canTake, COST, MAX_LEVEL, NODE_BY_ID, NODES, type TreeNode } from '../data/passiveTree'
+import { BRANCHES, canTake, COST, MAX_LEVEL, NODE_BY_ID, NODES, TERM_GLOSSARY, type TreeNode } from '../data/passiveTree'
 import { dropPerk, respec, respecCost, takePerk } from '../season/level'
 import { selectSeason, useStore } from '../store/useStore'
 import { paths } from '../routes'
@@ -21,6 +21,7 @@ export function TreePage() {
   const [branch, setBranch] = useState<string | null>(null)
   const [open, setOpen] = useState<TreeNode | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const [glossary, setGlossary] = useState(false)
   const perks = season?.market?.club?.perks ?? []
   const taken = useMemo(() => new Set(perks), [perks])
   if (!season || !lv) return <p className="text-slate-300">Start a career to grow your tree.</p>
@@ -54,10 +55,30 @@ export function TreePage() {
         <p className="mt-1.5 text-[11px] leading-snug text-slate-400">{lv.maxed ? 'Top level reached.' : `${lv.into} / ${lv.need} XP to level ${lv.level + 1}.`} You earn XP from matches played (20), wins (30 more), finished seasons (150) and building your club. Perks belong to a role: whoever plays it in your XI gets the benefit. Extra points at levels 10, 20, 30, 40, 50 and 60.</p>
         <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
           <button disabled={perks.length === 0} className="cursor-pointer rounded-full border border-line px-3 py-1.5 text-slate-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={doRespec}>Reset perks{cost > 0 ? ` · ${cost}` : ' · free once'}</button>
+          <button className="cursor-pointer rounded-full border border-line px-3 py-1.5 text-slate-200" onClick={() => setGlossary(true)}>What these words mean</button>
           <Link to={paths.club} className="cursor-pointer rounded-full border border-line px-3 py-1.5 text-sky-300">Club ›</Link>
         </div>
         {note && <p role="status" className="mt-2 rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-200">{note}</p>}
       </header>
+
+      <AnimatePresence>
+        {glossary && (
+          <Sheet label="What these words mean" onClose={() => setGlossary(false)} size="sm">
+            <div className="p-5">
+              <h2 className="pr-8 font-display text-2xl tracking-wide text-white">What these words mean</h2>
+              <p className="mt-1 text-xs text-slate-400">Every perk and match rule uses an exact number under the hood. Here they all are, in one place, so nothing is left to a feeling.</p>
+              <ul className="mt-3 space-y-2.5">
+                {TERM_GLOSSARY.map((g) => (
+                  <li key={g.term}>
+                    <div className="text-sm font-bold text-white">{g.term}</div>
+                    <div className="text-xs leading-snug text-slate-300">{g.def}</div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Sheet>
+        )}
+      </AnimatePresence>
 
       {!b && (
         <>

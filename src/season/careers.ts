@@ -1,5 +1,5 @@
 import { overall } from '../data/builders'
-import { YOUTH_BY_ID } from '../data/youthPool'
+import { YOUTH_BY_ID, isYouthOrigin } from '../data/youthPool'
 import { Rng } from '../engine/rng'
 import type { Player } from '../types'
 import { applyShift, ATTRS } from './progression'
@@ -10,9 +10,10 @@ import type { AttrKey, MarketState, PlayerShift, Season } from './types'
 
 /**
  * Careers, contracts and the yearly budget. Every player has a career of 7 to 10 seasons (a youth signed later gets 9 to 12): then he retires, and a
- * youth takes his place. Every player also costs a yearly fee (what he is worth, a little more or less as he improves or fades). Each year a team
- * earns an income that grows with how it played, and pays all the fees: a team that cannot afford its stars has to let some go. Your own team
- * is asked about each of these (extend a retiring veteran for a higher fee, release someone to balance the books); the computer decides for the rest.
+ * youth takes his place. Every player also costs a yearly fee (what he is worth, a little more or less as he improves or fades). Coins arrive every
+ * match now (`payout.ts`), not here: the turn of the year only settles the bill against whatever a team has earned since the last one, and a team
+ * that cannot afford its stars has to let some go. Your own team is asked about each of these (extend a retiring veteran for a higher fee, release
+ * someone to balance the books); the computer decides for the rest.
  */
 
 /** A veteran who is asked to stay on costs this much more than last year, and the increase compounds with every extra year. */
@@ -36,17 +37,15 @@ export const purseCap = (bill: number, mine: boolean): number => Math.max(200, b
 export interface Pending { playerId: string; /** The fee he asks for one more year. */ fee: number; /** Seasons already extended. */ years: number }
 export interface YearReport {
   year: number
-  income: number
   bill: number
-  /** The purse before the year's income and bill, and after. */
+  /** The purse before the year's bill, and after. */
   before: number
   after: number
   retired: string[]
   released: string[]
   signed: string[]
-  /** Your own books only: each player's wage for the year, the catch-up money inside the income, and what the purse would have been before the cap trimmed it. */
+  /** Your own books only: each player's wage for the year, and what the purse would have been before the cap trimmed it. */
   wages?: [string, number][]
-  catchUp?: number
   uncapped?: number
   /** What running the club cost (facilities, a hired coach), your own books only. */
   upkeep?: [string, number][]
@@ -82,23 +81,6 @@ export function seasonScore(season: Season, teamId: string): number {
   }
   return played ? won / played : 0.5
 }
-
-/**
- * How many times its wage bill a team earns in a year, from how it played: a mostly losing team earns 1.5x, a middling one about 2x, one that wins
- * most of its games 3x to 4x, and an unbeaten one 5x. Each title adds a little more (never past 5x). The wages come out of this, and what is left buys players.
- */
-const MULT_CURVE: [number, number][] = [[0, 1.5], [0.35, 1.5], [0.5, 2], [0.65, 3], [0.85, 4], [1, 5]]
-export function incomeMultiple(score: number, titles = 0): number {
-  const s = Math.max(0, Math.min(1, score))
-  let m = 5
-  for (let i = 1; i < MULT_CURVE.length; i++) {
-    const [x0, y0] = MULT_CURVE[i - 1], [x1, y1] = MULT_CURVE[i]
-    if (s <= x1) { m = y0 + ((s - x0) / (x1 - x0)) * (y1 - y0); break }
-  }
-  return Math.min(5, m + 0.3 * titles)
-}
-/** A team's income for the year: its wage bill times how well it played. */
-export const incomeOf = (bill: number, score: number, titles: number): number => Math.round(bill * incomeMultiple(score, titles))
 
 /** A fee for the coming year: it follows how many rating points the player gained or lost (d), and never strays far from what he is worth. */
 export function nextFee(was: number, worth: number, d: number): number {
@@ -143,7 +125,7 @@ export function generateYouth(year: number, count: number, seed: number): (Playe
 
 /** The ceiling of a young player, whether he came from the youth pool or an academy. */
 export const ceilingOf = (m: Pick<MarketState, 'players'>, p: Player): number => (m.players[p.id] as unknown as { potential?: number } | undefined)?.potential ?? (p as unknown as { potential?: number }).potential ?? potentialOf(p)
-const isYouth = (m: Pick<MarketState, 'players'>, id: string) => YOUTH_BY_ID.has(id) || id.startsWith('gy-') || (m.players[id] as unknown as { potential?: number } | undefined)?.potential !== undefined
+const isYouth = (m: Pick<MarketState, 'players'>, id: string) => isYouthOrigin({ id, potential: (m.players[id] as unknown as { potential?: number } | undefined)?.potential })
 
 // ---- The turn of the year -------------------------------------------------------------------------------------------
 
@@ -190,21 +172,17 @@ interface YearEndInput {
   /** The season that has just finished (its results, its shifts, its market). */
   season: Season
   base: Map<string, Player>
-  titles: Record<string, number>
   seed: number
-  /** The extra purse the game gives your team this year. */
-  catchUp: number
-  /** For tests: how well each team played, 0 to 1 (otherwise worked out from the season's results). */
-  scoreOf?: (teamId: string) => number
 }
 
 export interface YearEndOutput { market: MarketState; shifts: Record<string, PlayerShift>; mine: YearReport | null }
 
 /**
- * Everything that happens to the squads between two seasons: the young grow, the old fade and retire, fees move with form, income comes in and the
- * bill goes out, computer teams let players go if they are over budget and fill their squads from the academy, and a new pool is drawn.
+ * Everything that happens to the squads between two seasons: the young grow, the old fade and retire, fees move with form, the year's wage bill
+ * goes out against whatever a team has earned from matches all season (`payout.ts`), computer teams let players go if they are over budget and
+ * fill their squads from the academy, and a new pool is drawn.
  */
-export function yearEnd({ season, base, titles, seed, catchUp, scoreOf }: YearEndInput): YearEndOutput {
+export function yearEnd({ season, base, seed }: YearEndInput): YearEndOutput {
   const m0 = season.market as MarketState
   const next = season.year + 1
   const rng = new Rng((seed ^ 0xca7ee7) >>> 0)
@@ -254,19 +232,18 @@ export function yearEnd({ season, base, titles, seed, catchUp, scoreOf }: YearEn
     }
   }
 
-  // income and the bill
+  // the bill, against whatever has been earned from matches all season
   const reports = new Map<string, YearReport>()
   for (const teamId of Object.keys(market.squads)) {
     const squad = market.squads[teamId]
     const bill0 = squad.filter((id) => !pending.some((p) => p.playerId === id)).reduce((s, id) => { const p = base.get(id); return p ? s + feeOf(market, p, shifts[id]) : s }, 0)
     const bill = teamId === me ? Math.round(bill0 * (1 + perkSum(market, 'wages'))) : bill0
-    const income = Math.round(incomeOf(bill, (scoreOf ? scoreOf(teamId) : seasonScore(season, teamId)), titles[teamId] ?? 0) * (teamId === me ? 1 + perkSum(market, 'income') : 1)) + (teamId === me ? catchUp : 0)
     const purse = market.budgets[teamId] ?? 0
     const upkeep = teamId === me ? upkeepOf(market.club, scaleOf(bill)) : []
     const upkeepTotal = upkeep.reduce((n, [, v]) => n + v, 0)
-    market.budgets[teamId] = Math.min(purseCap(bill, teamId === me), purse + income - bill - upkeepTotal)
-    const mineBooks = teamId === me ? { wages: squad.filter((id) => !pending.some((p) => p.playerId === id)).map((id) => [id, (() => { const p = base.get(id); return p ? feeOf(market, p, shifts[id]) : 0 })()] as [string, number]), catchUp, uncapped: purse + income - bill - upkeepTotal, upkeep } : {}
-    reports.set(teamId, { ...mineBooks, year: next, income, bill, before: purse, after: market.budgets[teamId], retired: retiredByTeam.get(teamId)?.filter((id) => allRetired.includes(id)) ?? [], released: [], signed: [] })
+    market.budgets[teamId] = Math.min(purseCap(bill, teamId === me), purse - bill - upkeepTotal)
+    const mineBooks = teamId === me ? { wages: squad.filter((id) => !pending.some((p) => p.playerId === id)).map((id) => [id, (() => { const p = base.get(id); return p ? feeOf(market, p, shifts[id]) : 0 })()] as [string, number]), uncapped: purse - bill - upkeepTotal, upkeep } : {}
+    reports.set(teamId, { ...mineBooks, year: next, bill, before: purse, after: market.budgets[teamId], retired: retiredByTeam.get(teamId)?.filter((id) => allRetired.includes(id)) ?? [], released: [], signed: [] })
   }
 
   // computer teams: over budget means letting the least useful players go
@@ -464,10 +441,12 @@ export function projectedBill(season: Season, base: Map<string, Player>): { tota
   return { total: Math.round(rows.reduce((s, r) => s + r.next, 0) * (1 + perkSum(season, 'wages'))), rows }
 }
 
-/** How a team has played so far this season and what that would earn at the turn of the year (before any titles). */
-export function projectedIncome(season: Season, bill: number): { score: number; multiple: number; income: number } {
+/**
+ * What you are actually free to spend: your purse, minus next year's projected wage bill. Releasing a player lowers the
+ * bill (and so raises this), signing one raises it (and so lowers this) — `projectedBill` is always worked out fresh
+ * from the squad you have right now, so there is nothing extra to keep in sync. Never negative.
+ */
+export function spendable(season: Season, base: Map<string, Player>): number {
   const me = season.myTeamId
-  const score = me ? seasonScore(season, me) : 0.5
-  const multiple = incomeMultiple(score)
-  return { score, multiple, income: Math.round(bill * multiple * (1 + perkSum(season, 'income'))) }
+  return Math.max(0, (me ? season.market?.budgets[me] ?? 0 : 0) - projectedBill(season, base).total)
 }

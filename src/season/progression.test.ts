@@ -42,11 +42,13 @@ describe('rating shifts', () => {
 })
 
 describe('growth curve', () => {
-  it('is steep for low ratings and shallow near the top, and only ever scales gains', () => {
+  it('is steep for low ratings and shallow near 90, where the shared post-90 boost (everyone, not just youth) kicks in', () => {
     expect(headroom(30)).toBeGreaterThan(headroom(60))
     expect(headroom(60)).toBeGreaterThan(headroom(75))
-    expect(headroom(75)).toBeGreaterThan(headroom(94))
-    expect(headroom(30) / headroom(94)).toBeGreaterThan(4)
+    expect(headroom(75)).toBeGreaterThan(headroom(89)) // still tapering, right up to the post-90 cutover
+    expect(headroom(30) / headroom(89)).toBeGreaterThan(3.5)
+    expect(headroom(90)).toBeGreaterThan(headroom(89)) // the boost deliberately lifts it back up at 90, for everyone alike
+    expect(headroom(90)).toBeGreaterThan(headroom(99)) // but it still tapers within the boosted range, down to 99
     expect(headroom(99)).toBeGreaterThan(0)
   })
 })
@@ -136,7 +138,7 @@ describe('catching up a career that was already under way', () => {
 describe('the academy', () => {
   it('lifts a youth player much faster than a veteran for the same great game, and stops at 90', () => {
     const kid = YOUTH.find((y) => y.role !== 'BOWL' && overall(y) < 70)!
-    const vet = { ...kid, id: 'not-in-the-pool' } // same ratings, but not an academy player
+    const vet = { ...kid, id: 'not-in-the-pool', potential: undefined } as unknown as typeof kid // same ratings, but not a youth-origin player
     expect(inAcademy(kid)).toBe(true)
     expect(inAcademy(vet)).toBe(false)
     const team = (p: typeof kid) => new Map([['t', { ...BUILT_IN_TEAMS[0], id: 't', players: [p] }]])
@@ -163,8 +165,8 @@ describe("the Manager's Office", () => {
 
   it('grows a mentored veteran much faster than an identical un-mentored one, without touching the academy cap', () => {
     const kid = YOUTH.find((y) => y.role !== 'BOWL' && overall(y) < 70)!
-    const vet = { ...kid, id: 'vet-a' } // not in the youth pool: a plain veteran, so the academy boost never applies
-    const plain = { ...kid, id: 'vet-b' }
+    const vet = { ...kid, id: 'vet-a', potential: undefined } as unknown as typeof kid // not youth-origin: a plain veteran, so the academy boost never applies
+    const plain = { ...kid, id: 'vet-b', potential: undefined } as unknown as typeof kid
     const team = (p: typeof vet) => new Map([['t', { ...BUILT_IN_TEAMS[0], id: 't', players: [p] }]])
     let mentoredGain = 0, plainGain = 0
     const mentor = (id: string) => mentorMultFor({ mentorPlayerId: 'vet-a', levels: { mentor: 10 } }, id)

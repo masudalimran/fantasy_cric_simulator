@@ -58,6 +58,10 @@ export interface MatchSummary {
   text: string
   /** How the match was won; null for ties and super overs. */
   margin: 'runs' | 'wickets' | 'innings' | null
+  /** The size of the margin: runs for a 'runs' win, wickets in hand for a 'wickets' win; missing for 'innings', ties and super overs. */
+  marginValue?: number
+  /** Balls still unused when a chase was sealed (a 'wickets' win only) — how early it was wrapped up. */
+  ballsLeft?: number | null
   scores: Record<string, TeamScore>
   /** A Test that ran out of time: the points are shared. */
   draw?: boolean
@@ -193,7 +197,7 @@ export interface MarketState {
   /** Veterans of your team who are retiring and can be kept for one more year at a higher fee. */
   pending?: { playerId: string; fee: number; years: number }[]
   /** What the last turn of the year did to your purse. */
-  report?: { year: number; income: number; bill: number; before: number; after: number; retired: string[]; released: string[]; signed: string[]; wages?: [string, number][]; catchUp?: number; uncapped?: number; upkeep?: [string, number][] }
+  report?: { year: number; bill: number; before: number; after: number; retired: string[]; released: string[]; signed: string[]; wages?: [string, number][]; uncapped?: number; upkeep?: [string, number][] }
 }
 
 /** What your coach is working on. Once set it stays at least a month. */
@@ -249,6 +253,8 @@ export interface Season {
   windows?: MarketWindow[]
   /** True once matches played before rating changes existed have been graded (new seasons have nothing to catch up on). */
   graded?: boolean
+  /** True once this season's already-played matches have been paid their per-match coins (see `payout.ts`'s `backfillSeasonPayouts`): matches played before per-match pay existed are topped up, once, so a season already under way is never short-changed. A fresh season has nothing to top up. */
+  payoutBackfilled?: boolean
 }
 
 /** The ratings a match can move. */
