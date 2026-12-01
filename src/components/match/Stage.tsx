@@ -284,13 +284,14 @@ function Token({ player, team, role, x, y, size, extra, delivering, celebrate, s
   )
 }
 
-export interface StageNote { key: number; tone: 'wicket' | 'six' | 'four' | 'milestone'; title: string; sub: string; /** A slim banner for small news (the over summary). */ small?: boolean }
+export interface StageNote { key: number; tone: 'wicket' | 'six' | 'four' | 'milestone' | 'stat'; title: string; sub: string; /** A slim banner for small news (the over summary). */ small?: boolean }
 
 const NOTE_STYLE: Record<StageNote['tone'], string> = {
   wicket: 'from-red-600 to-red-800 text-white',
   six: 'from-fuchsia-500 to-purple-700 text-white',
   four: 'from-sky-500 to-blue-700 text-white',
   milestone: 'from-amber-300 to-amber-500 text-black',
+  stat: 'from-slate-200 to-slate-400 text-black',
 }
 
 export function Stage({

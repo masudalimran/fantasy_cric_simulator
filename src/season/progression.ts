@@ -4,7 +4,8 @@ import { DIFFICULTIES } from '../engine/types'
 import { battingScore, bowlingScore, overall } from '../data/builders'
 import { YOUTH_BY_ID } from '../data/youthPool'
 import type { MatchFormat, Player, Team } from '../types'
-import type { AttrKey, Fixture, MatchDelta, PlayerChange, PlayerShift, RawSummary, Season } from './types'
+import type { AttrKey, ClubState, Fixture, MatchDelta, PlayerChange, PlayerShift, RawSummary, Season } from './types'
+import { levelOf } from './clubEffects'
 
 export const ATTRS: AttrKey[] = ['technique', 'power', 'temperament', 'running', 'accuracy', 'variation', 'stamina']
 export const ATTR_LABEL: Record<AttrKey, string> = { technique: 'Technique', power: 'Power', temperament: 'Temperament', running: 'Running', fielding: 'Fielding', accuracy: 'Accuracy', variation: 'Variation', stamina: 'Stamina' }
@@ -33,6 +34,11 @@ export const ACADEMY_RATING_STOP = 92
 export const ACADEMY_COACH_BOOST = 4
 /** Is this player still in the academy: from the youth pool and not yet a 90? */
 export const inAcademy = (p: Player): boolean => YOUTH_BY_ID.has(p.id) && overall(p) < ACADEMY_TOP
+
+/** The Manager's Office: one chosen player (any player, any rating) learns much faster, in matches and at training. */
+export const MENTOR_BOOST_STEP = 0.6
+/** How much faster the office's player grows: 1 + 0.6 per level, so level 1 (free) is 1.6x and level 10 is 7x. Everyone else is unaffected. */
+export const mentorMultFor = (club: ClubState | undefined, playerId: string): number => (club?.mentorPlayerId === playerId ? 1 + MENTOR_BOOST_STEP * levelOf(club, 'mentor') : 1)
 
 const get = (s: PlayerShift | undefined, k: AttrKey) => s?.a?.[k] ?? 0
 
@@ -119,11 +125,11 @@ function pick(r: Rng, spread: [AttrKey, number][], not?: AttrKey): AttrKey {
 const add = (d: Delta, k: AttrKey, n: number) => { d[k] = (d[k] ?? 0) + n }
 const attrOf = (p: Player, k: AttrKey): number => (k === 'fielding' ? p.fielding : ((p.batting as unknown as Record<string, number>)[k] ?? (p.bowling as unknown as Record<string, number> | null)?.[k] ?? 0))
 /** One earned point on one rating: a loss is always 1, a gain is scaled by how much room the rating has to grow (a whole number, with the remainder decided by a seeded draw). */
-function addPoint(d: Delta, p: Player, k: AttrKey, sign: number, r: Rng, extra = 1) {
+function addPoint(d: Delta, p: Player, k: AttrKey, sign: number, r: Rng, extra = 1, mentor = 1) {
   if (sign < 0) return add(d, k, -1)
   const v = attrOf(p, k)
   if (v >= 99) return
-  const f = headroom(v) * (inAcademy(p) ? ACADEMY_MATCH_BOOST * extra : 1)
+  const f = headroom(v) * (inAcademy(p) ? ACADEMY_MATCH_BOOST * extra : 1) * mentor
   const n = Math.min(inAcademy(p) ? Math.max(1, ACADEMY_RATING_STOP - v) : Infinity, Math.floor(f) + (r.next() < f - Math.floor(f) ? 1 : 0))
   if (n > 0) add(d, k, n)
 }
@@ -136,7 +142,7 @@ function playerIndex(teams: Map<string, Team>): Map<string, Player> {
 }
 
 /** Changes for the players in one match, from the match's own batting and bowling lines. Players whose ratings don't move are left out. */
-export function matchChanges(raw: RawSummary, format: MatchFormat, teams: Map<string, Team>, tilt?: Map<string, number>, rookie?: (id: string) => number): Record<string, MatchDelta> {
+export function matchChanges(raw: RawSummary, format: MatchFormat, teams: Map<string, Team>, tilt?: Map<string, number>, rookie?: (id: string) => number, mentor?: (id: string) => number): Record<string, MatchDelta> {
   const byId = playerIndex(teams)
   const deltas = new Map<string, Delta>()
   const put = (id: string) => { let d = deltas.get(id); if (!d) deltas.set(id, (d = {})); return d }
@@ -156,8 +162,8 @@ export function matchChanges(raw: RawSummary, format: MatchFormat, teams: Map<st
     const r = rngFor(raw.fixtureId, id)
     const g = rngFor(`${raw.fixtureId}|gain`, id)
     const first: AttrKey = runs === 0 && out && n < 0 ? 'temperament' : pick(r, BAT_SPREAD)
-    addPoint(d, p, first, Math.sign(n), g, rookie?.(id) ?? 1)
-    if (Math.abs(n) === 2) addPoint(d, p, pick(r, BAT_SPREAD, first), Math.sign(n), g, rookie?.(id) ?? 1)
+    addPoint(d, p, first, Math.sign(n), g, rookie?.(id) ?? 1, mentor?.(id) ?? 1)
+    if (Math.abs(n) === 2) addPoint(d, p, pick(r, BAT_SPREAD, first), Math.sign(n), g, rookie?.(id) ?? 1, mentor?.(id) ?? 1)
   }
 
   for (const [id, balls, runs, wickets, maidens] of raw.bowl) {
@@ -174,8 +180,8 @@ export function matchChanges(raw: RawSummary, format: MatchFormat, teams: Map<st
     const r = rngFor(raw.fixtureId, id)
     const g = rngFor(`${raw.fixtureId}|gain`, id)
     const first = pick(r, BOWL_SPREAD)
-    addPoint(d, p, first, Math.sign(n), g, rookie?.(id) ?? 1)
-    if (Math.abs(n) === 2) addPoint(d, p, pick(r, BOWL_SPREAD, first), Math.sign(n), g, rookie?.(id) ?? 1)
+    addPoint(d, p, first, Math.sign(n), g, rookie?.(id) ?? 1, mentor?.(id) ?? 1)
+    if (Math.abs(n) === 2) addPoint(d, p, pick(r, BOWL_SPREAD, first), Math.sign(n), g, rookie?.(id) ?? 1, mentor?.(id) ?? 1)
   }
 
   const out: Record<string, MatchDelta> = {}
@@ -205,7 +211,9 @@ function difficultyTilt(season: Pick<Season, 'myTeamId' | 'difficulty'>, fixture
 export function applyMatchChanges(season: Season, fixture: Fixture, raw: RawSummary, teams: Map<string, Team>): Season {
   const mineIds = new Set(season.myTeamId ? season.market?.squads[season.myTeamId] ?? [] : [])
   const rookieMult = 1 + perkSum(season, 'matchRookie')
-  const delta = matchChanges(raw, fixture.format, teams, difficultyTilt(season, fixture, teams), rookieMult !== 1 ? (id) => (mineIds.has(id) ? rookieMult : 1) : undefined)
+  const club = season.market?.club
+  const mentor = club?.mentorPlayerId ? (id: string) => mentorMultFor(club, id) : undefined
+  const delta = matchChanges(raw, fixture.format, teams, difficultyTilt(season, fixture, teams), rookieMult !== 1 ? (id) => (mineIds.has(id) ? rookieMult : 1) : undefined, mentor)
   const ids = Object.keys(delta)
   if (!ids.length) return season
   const shifts: Record<string, PlayerShift> = { ...(season.shifts ?? {}) }

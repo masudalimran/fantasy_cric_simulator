@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { BONUS_LEVELS, COST, MAX_LEVEL, NODE_BY_ID, NODES, canTake, pointsAt } from '../data/passiveTree'
+import { BONUS_LEVELS, COST, MAX_LEVEL, NODE_BY_ID, NODES, TREE_VERSION, canTake, pointsAt } from '../data/passiveTree'
 import { BUILT_IN_TEAMS } from '../data/teams'
 import { Match } from '../engine/match'
 import { perkAdd, withPerk, type MatchPerks, type Sit } from '../engine/perks'
 import { yearEnd } from './careers'
 import { generateSeason } from './generate'
-import { careerXp, dropPerk, levelInfo, pointsLeft, respec, respecCost, takePerk, xpToReach } from './level'
+import { careerXp, dropPerk, ensureTreeVersion, levelInfo, pointsLeft, respec, respecCost, takePerk, xpToReach } from './level'
 import { matchPerksFor } from './matchPerks'
 import { playerIndex } from './market'
 import { perkSum } from './perkNums'
@@ -28,9 +28,9 @@ describe('passive tree data', () => {
       if (n.row > 0) expect(n.req.length, n.id).toBeGreaterThan(0)
     }
   })
-  it('levels give a point each plus a bonus at the milestones', () => {
-    expect(pointsAt(1)).toBe(1)
-    expect(pointsAt(MAX_LEVEL)).toBe(MAX_LEVEL + BONUS_LEVELS.length)
+  it('levels give two points each plus two at the milestones (doubled alongside the doubled tree)', () => {
+    expect(pointsAt(1)).toBe(2)
+    expect(pointsAt(MAX_LEVEL)).toBe(2 * (MAX_LEVEL + BONUS_LEVELS.length))
   })
 })
 
@@ -52,6 +52,20 @@ describe('levels', () => {
   })
 })
 
+describe('the tree growing', () => {
+  it('resets a stale career’s taken perks for free, stamps a fresh one silently, and leaves an up-to-date career untouched', () => {
+    const s = make()
+    const old = withPerks(s, ['open.1', 'open.2'])
+    const reset = ensureTreeVersion(old)
+    expect(reset.market?.club?.perks).toEqual([])
+    expect(reset.market?.club?.treeVersion).toBe(TREE_VERSION)
+    const fresh = ensureTreeVersion(s) // no perks taken: nothing to reset, just stamped
+    expect(fresh.market?.club?.perks).toBeUndefined()
+    expect(fresh.market?.club?.treeVersion).toBe(TREE_VERSION)
+    expect(ensureTreeVersion(fresh)).toBe(fresh) // already current: the exact same object back, not a new one
+  })
+})
+
 describe('taking perks', () => {
   it('needs points and a connected perk, can be taken back only when nothing depends on it, and a reset is free once', () => {
     let s = make()
@@ -59,7 +73,7 @@ describe('taking perks', () => {
     expect(takePerk(s, 'open.1', 1).error).toBeUndefined()
     s = takePerk(s, 'open.1', 1).season
     expect(takePerk(s, 'open.9', 1).error).toBeDefined()
-    expect(pointsLeft(1, ['open.1'])).toBe(0)
+    expect(pointsLeft(1, ['open.1'])).toBe(1)
     expect(takePerk(s, 'open.2', 1).error).toMatch(/points/)
     s = takePerk(s, 'open.2', 5).season
     expect(dropPerk(s, 'open.1').error).toMatch(/depend/)

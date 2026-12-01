@@ -5,6 +5,7 @@ import { paths } from '../routes'
 import { DIFFICULTIES } from '../engine/types'
 import { selectSeason, selectSession, useStore, useViewedSeason } from '../store/useStore'
 import { gradePlayedMatches } from '../season/progression'
+import { ensureTreeVersion } from '../season/level'
 import { cpuCoachingMissing } from '../season/coaching'
 import { quickNudge } from '../season/club'
 import { daysBetween } from '../season/dates'
@@ -12,6 +13,8 @@ import { useBaseTeamMap, useTeamMap } from './season/shared'
 import { TeamCrest } from './ui'
 import { LevelPlate, LevelUpPopup, useLevel } from './LevelBadge'
 import { OfferBanner } from './season/OfferBanner'
+import { TREE_VERSION } from '../data/passiveTree'
+import { markTreeReset, TreeGrownPopup } from './TreeGrownPopup'
 
 const COLOR = { easy: '#34d399', normal: '#38bdf8', hard: '#fbbf24', legend: '#fb7185' } as const
 
@@ -51,6 +54,13 @@ export function CareerLayout() {
   useEffect(() => { if (season && (!season.market || !season.windows || !season.coaches || cpuCoachingMissing(season))) ensureMarket() }, [season?.id, !!season?.market, !!season?.windows, !!season?.coaches, season && cpuCoachingMissing(season)]) // sets up the market, the coaches and the computer's coaching instructions in careers saved before they existed // eslint-disable-line react-hooks/exhaustive-deps
   // A career started before ratings changed with every match is caught up once, from the matches already played.
   useEffect(() => { if (season && !season.graded) updateSeason((s) => gradePlayedMatches(s, baseTeams)) }, [season?.graded, season?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The passive tree grew (TREE_VERSION bumped): any perks already taken no longer mean what they used to, so they are reset for free, once.
+  useEffect(() => {
+    if (season?.market && session && (season.market.club?.treeVersion ?? 1) !== TREE_VERSION) {
+      if (season.market.club?.perks?.length) markTreeReset(session.id)
+      updateSeason(ensureTreeVersion)
+    }
+  }, [season?.id, session?.id, season?.market?.club?.treeVersion]) // eslint-disable-line react-hooks/exhaustive-deps
   // Only these pages can look back at a past year; the others always show the year being played.
   const canLookBack = /^\/career\/(tournaments|stats|team|results)/.test(pathname)
   const onStats = pathname.startsWith('/career/stats') // the Stats page has its own season filter (Lifetime by default)
@@ -106,6 +116,7 @@ export function CareerLayout() {
         </div>
         <OfferBanner />
         <LevelUpPopup />
+        <TreeGrownPopup />
         <Outlet />
       </div>
     )
@@ -152,6 +163,7 @@ export function CareerLayout() {
       </div>
       <OfferBanner />
       <LevelUpPopup />
+      <TreeGrownPopup />
       <Outlet />
     </div>
   )

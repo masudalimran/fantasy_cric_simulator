@@ -129,7 +129,9 @@ export interface Offer {
 /** Who is on which team, who is unsigned, and what everyone can afford. Lives in the season so a career carries it forward. */
 /** What your club has spent coins on besides players (see `season/club.ts`). Counters only count for the year in `year`. */
 export interface ClubState {
-  levels?: Partial<Record<'training' | 'medical' | 'academy' | 'stadium', number>>
+  levels?: Partial<Record<'training' | 'medical' | 'academy' | 'stadium' | 'mentor', number>>
+  /** The player the Manager's Office currently favours (grows much faster). Undefined: nobody is mentored yet. */
+  mentorPlayerId?: string
   year?: number
   camps?: number
   scouts?: number
@@ -147,6 +149,8 @@ export interface ClubState {
   /** Passive-tree perks taken (ids from data/passiveTree.ts), and how many times they were reset. */
   perks?: string[]
   respecs?: number
+  /** Which shape of the tree `perks` was last specced into (`TREE_VERSION` in data/passiveTree.ts). Missing means the original, 9-node-per-branch tree. */
+  treeVersion?: number
   /** The year the wildcard was last used. */
   wildcard?: number
   /** Role / hand / bowling-type lessons taken this year. */

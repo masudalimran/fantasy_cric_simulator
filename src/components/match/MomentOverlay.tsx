@@ -95,6 +95,9 @@ export interface Moment {
   replay?: ReplayInfo
   /** A special wicket screen: the stump cam, a catch cam, the stumping check, a Nelson, a pair, a stand broken. */
   wfx?: WicketFxInfo
+  /** A related thing that happened on the same ball, folded onto this screen instead of playing as its own (see MatchPage's MERGE_RULES): a short badge, and up to two lines. The screen itself never changes. */
+  extraChip?: string
+  extraLines?: string[]
   player: Player
   team: Team
   title: string
@@ -131,7 +134,25 @@ function CommentaryCaption({ text, delay }: { text: string; delay: number }) {
   )
 }
 
+/** A small badge (and up to two lines) for a related event folded onto this screen, so a busy ball reads as one story instead of several screens in a row. */
+function ExtraBadge({ moment }: { moment: Moment }) {
+  if (!moment.extraChip && !moment.extraLines?.length) return null
+  return (
+    <motion.div
+      className="pointer-events-none absolute left-1/2 top-2.5 z-[90] flex max-w-[92%] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5"
+      initial={{ y: -12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: moment.delay / 1000 + 0.35, type: 'spring', stiffness: 260, damping: 22 }}
+    >
+      {moment.extraChip && <span className="rounded-full bg-black/80 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-amber-300 ring-1 ring-amber-400/40">{moment.extraChip}</span>}
+      {moment.extraLines?.map((l, i) => <span key={i} className="truncate rounded-full bg-black/80 px-2.5 py-1 text-[11px] font-semibold text-white">{l}</span>)}
+    </motion.div>
+  )
+}
+
 export function MomentOverlay({ moment, onDismiss }: { moment: Moment; onDismiss: () => void }) {
+  return (<><MomentContent moment={moment} onDismiss={onDismiss} /><ExtraBadge moment={moment} /></>)
+}
+
+function MomentContent({ moment, onDismiss }: { moment: Moment; onDismiss: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const [w, setW] = useState(700)
   useEffect(() => {

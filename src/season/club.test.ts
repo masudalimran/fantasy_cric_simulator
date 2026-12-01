@@ -5,8 +5,8 @@ import { boostSummary } from './boost'
 import { purseCap, yearEnd } from './careers'
 import { FACILITY_KEYS, MAX_LEVEL } from './club'
 import {
-  academyPicks, boostPrice, buildStatue, buyBoost, campFor, campOdds, CAMP_ODDS, clubOf, goldenTicket, hireCoach, freeCoaches, levelOf, medicalBlock, nudgeFor, physioSlots,
-  scaleOf, scoutOdds, scoutTrip, TICKET_ODDS, TICKET_PITY, trainingMult, upgradeFacility, upkeepOf, wildcardOffer, buildCost, campsAllowed,
+  academyPicks, boostPrice, buildStatue, buyBoost, campFor, campOdds, CAMP_ODDS, clubOf, goldenTicket, hireCoach, freeCoaches, levelOf, medicalBlock, mentorSwitchCost, nudgeFor, physioSlots,
+  scaleOf, scoutOdds, scoutTrip, setMentor, TICKET_ODDS, TICKET_PITY, trainingMult, upgradeFacility, upkeepOf, wildcardOffer, buildCost, campsAllowed,
 } from './club'
 import { generateSeason } from './generate'
 import { playerIndex, potentialOf } from './market'
@@ -33,7 +33,7 @@ describe('club', () => {
     expect(out.error).toBeUndefined()
     expect(levelOf(clubOf(out.season), 'training')).toBe(1)
     expect(purse(out.season)).toBe(5000 - buildCost('training', 0, 1))
-    expect(upkeepOf(clubOf(out.season), 1).length).toBe(1)
+    expect(upkeepOf(clubOf(out.season), 1).length).toBe(1) // the Manager's Office is free at level 1, so it carries no upkeep until upgraded
     expect(upgradeFacility({ ...s, market: { ...(s.market as NonNullable<Season['market']>), budgets: { [me.id]: 1 } } }, 'training', 1).error).toMatch(/Not enough/)
   })
 
@@ -167,6 +167,19 @@ describe('club', () => {
     // the wage cap may trim both, but the club never ends richer than the plain one with the same spending history
     expect((club.market.budgets[me.id] ?? 0)).toBeLessThanOrEqual(plain.market.budgets[me.id] ?? 0)
     expect(club.market.club?.reserved ?? []).toEqual([])
+  })
+
+  it("the Manager's Office starts at level 1 for free; the first pick is free, moving it costs coins", () => {
+    const s = make()
+    expect(levelOf(clubOf(s), 'mentor')).toBe(1)
+    expect(mentorSwitchCost(s, 1)).toBe(0) // nobody picked yet
+    const a = setMentor(s, me.players[0].id, me.players[0].name, 1)
+    expect(a.error).toBeUndefined()
+    expect(purse(a.season)).toBe(purse(s)) // the first pick costs nothing
+    expect(mentorSwitchCost(a.season, 1)).toBeGreaterThan(0)
+    const b = setMentor(a.season, me.players[1].id, me.players[1].name, 1)
+    expect(b.error).toBeUndefined()
+    expect(purse(a.season) - purse(b.season)).toBe(mentorSwitchCost(a.season, 1))
   })
 
   it('reminders only appear for rich clubs with something untried', () => {

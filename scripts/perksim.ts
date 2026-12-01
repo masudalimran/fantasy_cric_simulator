@@ -1,4 +1,4 @@
-import { NODES, COST } from '../src/data/passiveTree'
+import { NODES, COST, MAX_LEVEL, pointsAt } from '../src/data/passiveTree'
 import { BUILT_IN_TEAMS } from '../src/data/teams'
 import { Match } from '../src/engine/match'
 import type { MatchPerks, Rule } from '../src/engine/perks'
@@ -14,20 +14,19 @@ function build(ids: string[]): MatchPerks {
   for (const n of NODES) if (ids.includes(n.id)) { rules.push(...(n.fx.rules ?? [])); field += n.fx.field ?? 0; review += n.fx.review ?? 0 }
   return { rules, field: Math.min(FIELD_CAP, field), review, vets: [], rookies: [], settling: {}, home: true, big: false, streak: false }
 }
-// a build of 66 points: the cheapest match perks first, role by role
+// a maxed-level build (points from pointsAt(MAX_LEVEL)): the cheapest match perks first, role by role, across every branch
 function fullBuild(): string[] {
   const picks: string[] = []
-  let pts = 66
-  for (const branch of ['open', 'fin', 'pace', 'spin', 'keep', 'capt', 'day']) {
+  let pts = pointsAt(MAX_LEVEL)
+  for (const branch of ['open', 'fin', 'pace', 'spin', 'keep', 'capt', 'new', 'vet', 'club', 'day']) {
     for (const n of NODES.filter((x) => x.branch === branch).sort((a, b) => a.row - b.row)) { if (pts >= COST[n.kind] && (n.row === 0 || n.req.some((r) => picks.includes(r)))) { picks.push(n.id); pts -= COST[n.kind] } }
-    if (pts < 20 && branch === 'pace') pts = pts // (keeps going while points last)
   }
   return picks
 }
 const builds: Record<string, string[]> = {
   'every match perk (impossible)': NODES.filter((n) => n.fx.rules || n.fx.field || n.fx.review).map((n) => n.id),
   'openers + captain + pace (about 30 points)': NODES.filter((n) => ['open', 'capt', 'pace'].includes(n.branch)).map((n) => n.id),
-  'a 66-point spread': fullBuild(),
+  [`a ${pointsAt(MAX_LEVEL)}-point spread (maxed level)`]: fullBuild(),
 }
 for (const [name, ids] of Object.entries(builds)) {
   const perks = build(ids)

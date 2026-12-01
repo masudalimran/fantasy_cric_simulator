@@ -27,6 +27,9 @@ export interface Cond {
   needsVet?: boolean
   /** Only while your captain is in the XI. */
   needsCaptain?: boolean
+  /** Only while two or more spinners (or two or more pace bowlers) are in the XI: a playstyle built around a bowling pairing. */
+  needsSpinPair?: boolean
+  needsPacePair?: boolean
 }
 export type Adds = Partial<Record<'technique' | 'power' | 'temperament' | 'running' | 'accuracy' | 'variation' | 'stamina' | 'all', number>>
 export interface Rule { side: 'bat' | 'bowl'; who: BatWho | BowlWho; if?: Cond; add: Adds; /** The perk it came from (shown when it helps in a match). */ name?: string }
@@ -109,6 +112,8 @@ function condMatches(c: Cond | undefined, s: Sit, perks: MatchPerks): boolean {
   if (c.streak && !perks.streak) return false
   if (c.needsVet && !(s.xi.some((x) => perks.vets?.includes(x.id)))) return false
   if (c.needsCaptain && !s.xi.some((x) => x.id === s.captainId)) return false
+  if (c.needsSpinPair && s.xi.filter((x) => x.bowling && !isPace(x.bowling.type)).length < 2) return false
+  if (c.needsPacePair && s.xi.filter((x) => isPace(x.bowling?.type)).length < 2) return false
   return true
 }
 

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { markPatchesRead, resetPatchesRead } from './patchSeen'
+import { PATCH_NOTES } from './data/patchNotes'
 import App from './App'
 import { BUILT_IN_TEAMS } from './data/teams'
 import { simThrough } from './season/results'
@@ -93,7 +94,7 @@ describe('the what\'s new popup', () => {
     resetPatchesRead()
     const text = open(paths.home)
     expect(text).toContain("What's new")
-    expect(text).toContain('Fine-tuning')
+    expect(text).toContain(PATCH_NOTES[0].title) // whatever the newest entry is, not a specific one
     expect(text).toContain('1 of ')
   })
   it('stays closed once the updates are read, and never opens in the middle of a match', () => {

@@ -136,13 +136,132 @@ export const NODES: TreeNode[] = [
   n('day.7', 3, 1, 'Crowd favourite', 'n', 'Home games: every rating +1 more.', R(bat('any', { all: 1 }, { home: true }), bowl('any', { all: 1 }, { home: true })), ['day.5']),
   n('day.8', 4, 1, 'Ice cold', 's', 'Chasing in the death overs: +1 temperament.', R(bat('any', { temperament: 1 }, { inn: 'chase', phase: ['death'] })), ['day.7']),
   n('day.9', 5, 1, 'All in', 'k', 'Boost tokens are 40% stronger (1.9 times), but bought tokens cost double.', K({ boost: 0.4, boostPrice: 1 }), ['day.5'], 'A token wins you a match, if you can afford it.'),
+
+  // ==== Second stage: every ladder goes twice as deep, for a build that really commits to one identity ====
+
+  // ---- Openers, second stage: anchor the innings and cash in once set
+  n('open.10', 6, 1, 'Settled for good', 's', 'Openers: +1 technique and temperament once set (20 balls or more).', R(bat('opener', { technique: 1, temperament: 1 }, { set: true })), ['open.9']),
+  n('open.11', 7, 0, 'Flat-track bully', 'n', 'Openers: +2 power against pace in the powerplay, but -1 technique against spin.', R(bat('opener', { power: 2 }, { phase: ['powerplay'], vsPace: true }), bat('opener', { technique: -1 }, { vsSpin: true })), ['open.10']),
+  n('open.12', 7, 2, 'Blunting the new ball', 'n', 'Openers: +2 technique against pace in the powerplay.', R(bat('opener', { technique: 2 }, { phase: ['powerplay'], vsPace: true })), ['open.10']),
+  n('open.13', 8, 0, 'Powerplay predator', 's', 'Openers: +1 power and running in the powerplay.', R(bat('opener', { power: 1, running: 1 }, { phase: ['powerplay'] })), ['open.11']),
+  n('open.14', 8, 1, 'Foundation', 'n', 'Openers: +1 to every rating once set.', R(bat('opener', { all: 1 }, { set: true })), ['open.11', 'open.12']),
+  n('open.15', 8, 2, 'Resolute', 's', 'Openers: +1 temperament against spin in the powerplay.', R(bat('opener', { temperament: 1 }, { phase: ['powerplay'], vsSpin: true })), ['open.12']),
+  n('open.16', 9, 1, 'Platform', 'n', 'Openers: +2 temperament once set, while chasing.', R(bat('opener', { temperament: 2 }, { inn: 'chase', set: true })), ['open.14']),
+  n('open.17', 10, 0, 'No fear', 's', 'Openers: +1 power under pressure.', R(bat('opener', { power: 1 }, { pressure: true })), ['open.13', 'open.16']),
+  n('open.18', 11, 1, 'Carry the bat', 'k', 'Openers: +2 to every rating once set, but -2 temperament before then.', R(bat('opener', { all: 2 }, { set: true }), bat('opener', { temperament: -2 }, { newBat: true })), ['open.16'], 'He can throw his wicket away early, or bat right through.'),
+
+  // ---- Finishers, second stage: the chase lives or dies with them
+  n('fin.10', 6, 1, 'Finisher’s eye', 's', 'Anyone batting in the death overs: +1 temperament.', R(bat('any', { temperament: 1 }, { phase: ['death'] })), ['fin.9']),
+  n('fin.11', 7, 0, 'Big hitter', 'n', 'Death overs against pace: +2 power.', R(bat('any', { power: 2 }, { phase: ['death'], vsPace: true })), ['fin.10']),
+  n('fin.12', 7, 2, 'Calm finish', 'n', 'Death overs under pressure: +2 temperament.', R(bat('any', { temperament: 2 }, { phase: ['death'], pressure: true })), ['fin.10']),
+  n('fin.13', 8, 0, 'Lofted and gone', 's', 'Death overs against spin: +2 power.', R(bat('any', { power: 2 }, { phase: ['death'], vsSpin: true })), ['fin.11']),
+  n('fin.14', 8, 1, 'Finisher’s nerve', 'n', 'Chasing in the death overs: +2 temperament and +1 power.', R(bat('any', { temperament: 2, power: 1 }, { inn: 'chase', phase: ['death'] })), ['fin.11', 'fin.12']),
+  n('fin.15', 8, 2, 'Last stand', 's', 'Numbers 5 to 8 under pressure: +1 temperament and running.', R(bat('low', { temperament: 1, running: 1 }, { pressure: true })), ['fin.12']),
+  n('fin.16', 9, 1, 'Ice in his veins', 'n', 'Chasing in the death overs under pressure: +2 to every rating.', R(bat('any', { all: 2 }, { inn: 'chase', phase: ['death'], pressure: true })), ['fin.14']),
+  n('fin.17', 10, 0, 'Six or bust', 's', 'Death overs: +1 power, -1 technique.', R(bat('any', { power: 1, technique: -1 }, { phase: ['death'] })), ['fin.13', 'fin.16']),
+  n('fin.18', 11, 1, 'Finish the job', 'k', 'Chasing in the death overs: +4 power and temperament, but -3 technique.', R(bat('any', { power: 4, temperament: 4, technique: -3 }, { inn: 'chase', phase: ['death'] })), ['fin.16'], 'Everything on the bat, nothing held back.'),
+
+  // ---- Pace, second stage: build a whole attack around it
+  n('pace.10', 6, 1, 'Hostile', 's', 'Pace bowlers under pressure: +1 variation.', R(bowl('pace', { variation: 1 }, { pressure: true })), ['pace.9']),
+  n('pace.11', 7, 0, 'Enforcer', 'n', 'Pace bowlers against a new batsman: +2 accuracy.', R(bowl('pace', { accuracy: 2 }, { newBat: true })), ['pace.10']),
+  n('pace.12', 7, 2, 'Seam movement', 'n', 'Pace bowlers on a pitch that seams: +2 variation.', R(bowl('pace', { variation: 2 }, { seam: true })), ['pace.10']),
+  n('pace.13', 8, 0, 'No room to breathe', 's', 'Pace bowlers against a new batsman: +1 variation more.', R(bowl('pace', { variation: 1 }, { newBat: true })), ['pace.11']),
+  n('pace.14', 8, 1, 'Pace battery', 'n', 'Needs two or more pace bowlers in the XI: every pace bowler +1 accuracy and variation.', R(bowl('pace', { accuracy: 1, variation: 1 }, { needsPacePair: true })), ['pace.11', 'pace.12'], 'Built for a team that opens and closes with pace.'),
+  n('pace.15', 8, 2, 'Reverse swing', 's', 'Pace bowlers in the death overs on a pitch that seams: +1 variation.', R(bowl('pace', { variation: 1 }, { phase: ['death'], seam: true })), ['pace.12']),
+  n('pace.16', 9, 1, 'Pace barrage', 'n', 'Needs two or more pace bowlers: +1 accuracy and variation in the powerplay too.', R(bowl('pace', { accuracy: 1, variation: 1 }, { needsPacePair: true, phase: ['powerplay'] })), ['pace.14']),
+  n('pace.17', 10, 0, 'Express', 's', 'Pace bowlers: +1 variation against a set batsman.', R(bowl('pace', { variation: 1 }, { set: true })), ['pace.13', 'pace.16']),
+  n('pace.18', 11, 1, 'Barrage', 'k', 'Needs two or more pace bowlers: every pace bowler +3 variation, but -2 stamina.', R(bowl('pace', { variation: 3, stamina: -2 }, { needsPacePair: true })), ['pace.16'], 'A battery of quicks who tire fast and strike hard.'),
+
+  // ---- Spin, second stage: a real spin-twin attack
+  n('spin.10', 6, 1, 'Patient build-up', 's', 'Spinners under pressure: +1 accuracy.', R(bowl('spin', { accuracy: 1 }, { pressure: true })), ['spin.9']),
+  n('spin.11', 7, 0, 'Carrom and drift', 'n', 'Wrist spinners on a turning pitch: +2 variation.', R(bowl('wrist', { variation: 2 }, { turn: true })), ['spin.10']),
+  n('spin.12', 7, 2, 'Loop and dip', 'n', 'Spinners against a set batsman: +2 accuracy.', R(bowl('spin', { accuracy: 2 }, { set: true })), ['spin.10']),
+  n('spin.13', 8, 0, 'Sharp turn', 's', 'Wrist spinners on a turning pitch: +1 variation more.', R(bowl('wrist', { variation: 1 }, { turn: true })), ['spin.11']),
+  n('spin.14', 8, 1, 'Spin twins', 'n', 'Needs two or more spinners in the XI: every spinner +1 accuracy and variation.', R(bowl('spin', { accuracy: 1, variation: 1 }, { needsSpinPair: true })), ['spin.11', 'spin.12'], 'Built for a team that bowls spin from both ends.'),
+  n('spin.15', 8, 2, 'Control', 's', 'Spinners in the middle overs against a set batsman: +1 accuracy.', R(bowl('spin', { accuracy: 1 }, { phase: ['middle'], set: true })), ['spin.12']),
+  n('spin.16', 9, 1, 'Double trouble', 'n', 'Needs two or more spinners: +1 accuracy and variation against a new batsman too.', R(bowl('spin', { accuracy: 1, variation: 1 }, { needsSpinPair: true, newBat: true })), ['spin.14']),
+  n('spin.17', 10, 0, 'Drift and dip', 's', 'Left-arm bowlers on a turning pitch: +1 variation.', R(bowl('leftarm', { variation: 1 }, { turn: true })), ['spin.13', 'spin.16']),
+  n('spin.18', 11, 1, 'Web of spin twins', 'k', 'Needs two or more spinners: every spinner +3 variation against a new batsman, -2 against a set one.', R(bowl('spin', { variation: 3 }, { needsSpinPair: true, newBat: true }), bowl('spin', { variation: -2 }, { needsSpinPair: true, set: true })), ['spin.16']),
+
+  // ---- Gloves and field, second stage: more of the same, further
+  n('keep.10', 6, 1, 'Safe pair', 's', 'Your team’s fielding: +1.', { field: 1 }, ['keep.9']),
+  n('keep.11', 7, 0, 'Diving stops', 'n', 'Your team’s fielding: +1.5.', { field: 1.5 }, ['keep.10']),
+  n('keep.12', 7, 2, 'Athletic', 'n', 'Your team’s fielding: +1.5.', { field: 1.5 }, ['keep.10']),
+  n('keep.13', 8, 0, 'Anticipation', 's', 'Your team’s fielding: +1.', { field: 1 }, ['keep.11']),
+  n('keep.14', 8, 1, 'Cordon of steel', 'n', 'Your team’s fielding: +2.', { field: 2 }, ['keep.11', 'keep.12']),
+  n('keep.15', 8, 2, 'Quick hands', 's', 'Your team’s fielding: +1.', { field: 1 }, ['keep.12']),
+  n('keep.16', 9, 1, 'Never misses', 'n', 'Your team’s fielding: +2.', { field: 2 }, ['keep.14']),
+  n('keep.17', 10, 0, 'Vacuum hands', 's', 'Your team’s fielding: +1.', { field: 1 }, ['keep.13', 'keep.16']),
+  n('keep.18', 11, 1, 'Perfection', 'k', 'Your team’s fielding: +4, but your keeper’s running is -2.', { field: 4, rules: [bat('keeper', { running: -2 })] }, ['keep.16'], 'He almost never drops anything, but he is not quick between the wickets.'),
+
+  // ---- Captain, second stage: the team is built around him
+  n('capt.10', 6, 1, 'Field general', 's', 'Every bowler: +1 accuracy more while the captain plays.', R(bowl('any', { accuracy: 1 }, { needsCaptain: true })), ['capt.9']),
+  n('capt.11', 7, 0, 'Reviews master', 'n', 'Your reviews succeed 5 points more often still.', { review: 0.05 }, ['capt.10']),
+  n('capt.12', 7, 2, 'Steady hand', 'n', 'The captain under pressure: +1 temperament and technique.', R(bat('captain', { temperament: 1, technique: 1 }, { pressure: true })), ['capt.10']),
+  n('capt.13', 8, 0, 'Sharp eye', 's', 'Your reviews succeed 3 points more often still.', { review: 0.03 }, ['capt.11']),
+  n('capt.14', 8, 1, 'Leads from the front', 'n', 'The captain in a final or knock-out: +2 power and temperament.', R(bat('captain', { power: 2, temperament: 2 }, { big: true })), ['capt.11', 'capt.12']),
+  n('capt.15', 8, 2, 'Reads the conditions', 's', 'Your batsmen, while the captain plays: +1 technique on a pitch that seams or turns.', R(bat('any', { technique: 1 }, { seam: true, needsCaptain: true }), bat('any', { technique: 1 }, { turn: true, needsCaptain: true })), ['capt.12']),
+  n('capt.16', 9, 1, 'Unshakeable', 'n', 'Your batsmen in a final, while the captain plays: +1 temperament.', R(bat('any', { temperament: 1 }, { needsCaptain: true, big: true })), ['capt.14']),
+  n('capt.17', 10, 0, 'Tour de force', 's', 'The captain in a final or knock-out: +1 to every rating.', R(bat('captain', { all: 1 }, { big: true }), bowl('captain', { all: 1 }, { big: true })), ['capt.13', 'capt.16']),
+  n('capt.18', 11, 1, 'Captain’s armband', 'k', 'Your whole team: +2 to every rating while the captain plays, but the captain’s running is -2.', R(bat('any', { all: 2 }, { needsCaptain: true }), bowl('any', { all: 2 }, { needsCaptain: true }), bat('captain', { running: -2 })), ['capt.16'], 'He carries the team, and feels every step of it.'),
+
+  // ---- Rookies, second stage: the whole academy pipeline, faster
+  n('new.10', 6, 1, 'Quick study', 's', 'Academy youth: train 15% faster with the coach still.', K({ trainRookie: 0.15 }), ['new.9']),
+  n('new.11', 7, 0, 'Natural talent', 'n', 'Academy youth: match gains are 35% bigger still.', K({ matchRookie: 0.35 }), ['new.10']),
+  n('new.12', 7, 2, 'Eye for talent', 'n', 'Scouting trips find prodigies a little more often still (+5%).', K({ scoutProdigy: 5 }), ['new.10']),
+  n('new.13', 8, 0, 'Settled quickly', 's', 'A new signing’s first 5 matches: +1 more to every rating.', R(bat('settling', { all: 1 }), bowl('settling', { all: 1 })), ['new.11']),
+  n('new.14', 8, 1, 'Prodigy pipeline', 'n', 'Scouting trips find prodigies more often still (+4%), and young talents cost 10% less.', K({ scoutProdigy: 4, youthCost: -0.1 }), ['new.11', 'new.12']),
+  n('new.15', 8, 2, 'Bargain hunters', 's', 'Young talents in the unsigned pool cost 10% less still.', K({ youthCost: -0.1 }), ['new.12']),
+  n('new.16', 9, 1, 'Fast tracked', 'n', 'Academy youth in your XI: +1 power with the bat, +1 accuracy with the ball.', R(bat('rookie', { power: 1 }), bowl('rookie', { accuracy: 1 })), ['new.14']),
+  n('new.17', 10, 0, 'First impressions', 's', 'A player in his first match for you: +1 more power and accuracy.', R(bat('debut', { power: 1 }), bowl('debut', { accuracy: 1 })), ['new.13', 'new.16']),
+  n('new.18', 11, 1, 'Once in a generation', 'k', 'Academy youth: train three times as fast and gain 75% more in matches, but cost 50% more to sign.', K({ trainRookie: 2, matchRookie: 0.75, youthCost: 0.5 }), ['new.16'], 'A youth-only team’s dream, at a real price.'),
+
+  // ---- Veterans, second stage: the old guard, pushed further
+  n('vet.10', 6, 1, 'Old habits', 's', 'Veterans: +1 technique.', R(bat('vet', { technique: 1 })), ['vet.9']),
+  n('vet.11', 7, 0, 'Final flourish', 'n', 'Veterans in a final or knock-out: +2 power and temperament.', R(bat('vet', { power: 2, temperament: 2 }, { big: true })), ['vet.10']),
+  n('vet.12', 7, 2, 'Coaching wisdom', 'n', 'A squad with a veteran in it: the coach works the academy youth 10% faster.', K({ trainRookie: 0.1 }), ['vet.10'], 'An elder statesman’s example rubs off on the kids.'),
+  n('vet.13', 8, 0, 'Battle-hardened', 's', 'Veterans under pressure: +1 power.', R(bat('vet', { power: 1 }, { pressure: true })), ['vet.11']),
+  n('vet.14', 8, 1, 'Elder statesman', 'n', 'Veterans, while the captain also plays: +1 to every rating.', R(bat('vet', { all: 1 }, { needsCaptain: true }), bowl('vet', { all: 1 }, { needsCaptain: true })), ['vet.11', 'vet.12']),
+  n('vet.15', 8, 2, 'Contract wisdom', 's', 'A retiring veteran asks 10% less to stay on, still.', K({ extendCost: -0.1 }), ['vet.12']),
+  n('vet.16', 9, 1, 'Unbreakable', 'n', 'Veterans under pressure: +2 temperament with the bat, +2 accuracy with the ball.', R(bat('vet', { temperament: 2 }, { pressure: true }), bowl('vet', { accuracy: 2 }, { pressure: true })), ['vet.14']),
+  n('vet.17', 10, 0, 'Nothing left to prove', 's', 'Veterans in a final: +1 more temperament, +1 more accuracy.', R(bat('vet', { temperament: 1 }, { big: true }), bowl('vet', { accuracy: 1 }, { big: true })), ['vet.13', 'vet.16']),
+  n('vet.18', 11, 1, 'One last dance', 'k', 'Your oldest player: +4 to every rating under pressure, but his running is -3 all the time.', R(bat('oldest', { all: 4 }, { pressure: true }), bowl('oldest', { all: 4 }, { pressure: true }), bat('oldest', { running: -3 })), ['vet.16'], 'One more big moment in him, if his legs can get there.'),
+
+  // ---- Club and money, second stage: a deeper war chest
+  n('club.10', 6, 1, 'Shrewd', 's', 'Buildings cost 5% less, still.', K({ build: -0.05 }), ['club.9']),
+  n('club.11', 7, 0, 'Trusted scouts', 'n', 'Scouting trips cost 15% less still, and find prodigies a little more often (+3%).', K({ scoutCost: -0.15, scoutProdigy: 3 }), ['club.10']),
+  n('club.12', 7, 2, 'Lucky charms', 'n', 'Training camps and lessons both go badly less often.', K({ campLuck: 1, lessonLuck: 1 }), ['club.10']),
+  n('club.13', 8, 0, 'Wider net', 's', 'The academy sets aside one more prospect still (needs a youth academy).', K({ academy: 1 }), ['club.11']),
+  n('club.14', 8, 1, 'Blue-chip sponsors', 'n', 'Year-end earnings +6% more.', K({ income: 0.06 }), ['club.11', 'club.12']),
+  n('club.15', 8, 2, 'Smooth negotiators', 's', 'Releasing a player pays 5% more back, still.', K({ refund: 0.05 }), ['club.12']),
+  n('club.16', 9, 1, 'Boardroom backing', 'n', 'Year-end earnings +5% more, and buildings cost 5% less still.', K({ income: 0.05, build: -0.05 }), ['club.14']),
+  n('club.17', 10, 0, 'Medical investment', 's', 'One more physio place on the squad page, still.', K({ physio: 1 }), ['club.13', 'club.16']),
+  n('club.18', 11, 1, 'Boom or bust', 'k', 'Year-end earnings +15%, but buildings cost 10% more.', K({ income: 0.15, build: 0.1 }), ['club.16'], 'A club built to grow fast, not to build cheap.'),
+
+  // ---- Matchday, second stage: every edge, stacked
+  n('day.10', 6, 1, 'Settled in', 's', 'Home games: every rating +1 more.', R(bat('any', { all: 1 }, { home: true }), bowl('any', { all: 1 }, { home: true })), ['day.9']),
+  n('day.11', 7, 0, 'Unstoppable', 'n', 'After 3 wins in a row: every rating +1 more.', R(bat('any', { all: 1 }, { streak: true }), bowl('any', { all: 1 }, { streak: true })), ['day.10']),
+  n('day.12', 7, 2, 'Flying starts', 'n', 'Powerplay: every rating +1 more.', R(bat('any', { all: 1 }, { phase: ['powerplay'] }), bowl('any', { all: 1 }, { phase: ['powerplay'] })), ['day.10']),
+  n('day.13', 8, 0, 'Momentum', 's', 'After 3 wins in a row, in the death overs: every rating +1.', R(bat('any', { all: 1 }, { streak: true, phase: ['death'] }), bowl('any', { all: 1 }, { streak: true, phase: ['death'] })), ['day.11']),
+  n('day.14', 8, 1, 'Home advantage', 'n', 'Home games in a final or knock-out: every rating +2.', R(bat('any', { all: 2 }, { home: true, big: true }), bowl('any', { all: 2 }, { home: true, big: true })), ['day.11', 'day.12']),
+  n('day.15', 8, 2, 'Clinical start', 's', 'Powerplay under pressure: every rating +1.', R(bat('any', { all: 1 }, { phase: ['powerplay'], pressure: true }), bowl('any', { all: 1 }, { phase: ['powerplay'], pressure: true })), ['day.12']),
+  n('day.16', 9, 1, 'Fortress', 'n', 'Home games: every rating +1 more, still.', R(bat('any', { all: 1 }, { home: true }), bowl('any', { all: 1 }, { home: true })), ['day.14']),
+  n('day.17', 10, 0, 'Extra gear', 's', 'Boost tokens are 10% stronger, still.', K({ boost: 0.1 }), ['day.13', 'day.16']),
+  n('day.18', 11, 1, 'Nothing to lose', 'k', 'Boost tokens are 60% stronger (2.1 times) in total.', K({ boost: 0.6 }), ['day.16'], 'Stacks with the cost from All In: a huge token, if you can afford one.'),
 ]
 
 export const NODE_BY_ID = new Map(NODES.map((x) => [x.id, x]))
 export const MAX_LEVEL = 60
 /** Levels that grant an extra point. */
 export const BONUS_LEVELS = [10, 20, 30, 40, 50, 60]
-export const pointsAt = (level: number): number => level + BONUS_LEVELS.filter((b) => level >= b).length
+/**
+ * Bumped whenever the shape of the tree itself changes (nodes added, removed or renumbered), not when a player just
+ * takes different perks. `season/level.ts`'s `ensureTreeVersion` resets anyone still on an older version for free
+ * the next time their career loads, since their old node ids may no longer mean the same thing.
+ */
+export const TREE_VERSION = 2
+/** Doubled alongside the tree itself (every ladder went from 9 to 18 nodes): a level-60 build now has 132 points, not 66. */
+export const pointsAt = (level: number): number => 2 * (level + BONUS_LEVELS.filter((b) => level >= b).length)
 export const xpFor = (level: number): number => 40 + 6 * level
 
 /** Can this perk be taken now? */

@@ -3,7 +3,7 @@ import { overall } from '../data/builders'
 import { BUILT_IN_TEAMS } from '../data/teams'
 import { YOUTH } from '../data/youthPool'
 import { generateSeason } from './generate'
-import { applyDelta, headroom,applyShift, applyShifts, gradePlayedMatches, matchChanges, seasonAttrChanges, seasonChanges, sessionTeam, ACADEMY_RATING_STOP, inAcademy } from './progression'
+import { applyDelta, headroom,applyShift, applyShifts, gradePlayedMatches, matchChanges, seasonAttrChanges, seasonChanges, sessionTeam, ACADEMY_RATING_STOP, inAcademy, mentorMultFor, MENTOR_BOOST_STEP } from './progression'
 import { nextMatchDate, simDay } from './results'
 import { collect, impactPoints } from './stats'
 import type { RawSummary } from './types'
@@ -150,5 +150,30 @@ describe('the academy', () => {
     }
     expect(kidGain).toBeGreaterThan(vetGain * 8)
     expect(inAcademy({ ...kid, batting: { technique: 99, power: 99, temperament: 99, running: 99 }, bowling: null, role: 'BAT' })).toBe(false) // a 90 or better has graduated
+  })
+})
+
+describe("the Manager's Office", () => {
+  it('multiplies only the mentored player, scaling with the building level, and leaves everyone else alone', () => {
+    expect(mentorMultFor(undefined, 'p1')).toBe(1)
+    expect(mentorMultFor({ mentorPlayerId: 'p1' }, 'p2')).toBe(1) // not the mentored player
+    expect(mentorMultFor({ mentorPlayerId: 'p1' }, 'p1')).toBeCloseTo(1 + MENTOR_BOOST_STEP) // level defaults to 1
+    expect(mentorMultFor({ mentorPlayerId: 'p1', levels: { mentor: 10 } }, 'p1')).toBeCloseTo(1 + MENTOR_BOOST_STEP * 10)
+  })
+
+  it('grows a mentored veteran much faster than an identical un-mentored one, without touching the academy cap', () => {
+    const kid = YOUTH.find((y) => y.role !== 'BOWL' && overall(y) < 70)!
+    const vet = { ...kid, id: 'vet-a' } // not in the youth pool: a plain veteran, so the academy boost never applies
+    const plain = { ...kid, id: 'vet-b' }
+    const team = (p: typeof vet) => new Map([['t', { ...BUILT_IN_TEAMS[0], id: 't', players: [p] }]])
+    let mentoredGain = 0, plainGain = 0
+    const mentor = (id: string) => mentorMultFor({ mentorPlayerId: 'vet-a', levels: { mentor: 10 } }, id)
+    for (let i = 0; i < 30; i++) {
+      const rawM = { ...rawWith([[vet.id, 80, 50, 6, 2, 0]]), fixtureId: `m${i}` }
+      const rawP = { ...rawWith([[plain.id, 80, 50, 6, 2, 0]]), fixtureId: `m${i}` }
+      mentoredGain += Object.values(matchChanges(rawM, 't20', team(vet), undefined, undefined, mentor)[vet.id]?.a ?? {}).reduce((a, b) => a + b, 0)
+      plainGain += Object.values(matchChanges(rawP, 't20', team(plain))[plain.id]?.a ?? {}).reduce((a, b) => a + b, 0)
+    }
+    expect(mentoredGain).toBeGreaterThan(plainGain * 2)
   })
 })

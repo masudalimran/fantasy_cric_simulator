@@ -1,4 +1,4 @@
-import { COST, MAX_LEVEL, NODE_BY_ID, canTake, pointsAt, xpFor } from '../data/passiveTree'
+import { COST, MAX_LEVEL, NODE_BY_ID, TREE_VERSION, canTake, pointsAt, xpFor } from '../data/passiveTree'
 import { levelOf } from './clubEffects'
 import { FACILITY_KEYS } from './club'
 import type { Season } from './types'
@@ -71,6 +71,18 @@ export function dropPerk(season: Season, id: string): Result {
   const set = new Set(rest)
   const ok = rest.every((x) => { const t = NODE_BY_ID.get(x); return !!t && (t.row === 0 || t.req.some((r) => set.has(r))) })
   return ok ? { season: withPerks(season, rest) } : { season, error: 'Other perks depend on it. Take those back first.' }
+}
+
+/**
+ * The shape of the tree changed (`TREE_VERSION` bumped in data/passiveTree.ts), so a career still on an older version
+ * has its taken perks cleared for free (not a paid respec) the next time it loads; a career with nothing taken is
+ * just stamped to the new version, silently. Already-current careers are returned untouched.
+ */
+export function ensureTreeVersion(season: Season): Season {
+  const m = season.market
+  const club = m?.club
+  if (!m || (club?.treeVersion ?? 1) === TREE_VERSION) return season
+  return { ...season, market: { ...m, club: { ...club, treeVersion: TREE_VERSION, ...(club?.perks?.length ? { perks: [] } : {}) } } }
 }
 
 /** The first reset is free; after that it costs coins. */

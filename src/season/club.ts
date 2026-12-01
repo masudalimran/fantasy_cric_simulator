@@ -6,6 +6,7 @@ import { marketValue, openWindow, signPlayer, SQUAD_CAP, SQUAD_FLOOR } from './m
 import type { AttrKey, ClubState, Season } from './types'
 import { levelOf } from './clubEffects'
 import { perkSum } from './perkNums'
+import { MENTOR_BOOST_STEP } from './progression'
 export { levelOf, trainingMult, medicalBlock, physioSlots } from './clubEffects'
 
 /**
@@ -17,17 +18,18 @@ export { levelOf, trainingMult, medicalBlock, physioSlots } from './clubEffects'
  * luck has a safety net (a pity counter) so a long bad run cannot go on for ever.
  */
 
-export type FacilityKey = 'training' | 'medical' | 'academy' | 'stadium'
-export const FACILITY_KEYS: FacilityKey[] = ['training', 'medical', 'academy', 'stadium']
-export const MAX_LEVEL = 5
+export type FacilityKey = 'training' | 'medical' | 'academy' | 'stadium' | 'mentor'
+export const FACILITY_KEYS: FacilityKey[] = ['training', 'medical', 'academy', 'stadium', 'mentor']
+export const MAX_LEVEL = 10
 
 export interface FacilityInfo { key: FacilityKey; name: string; icon: string; blurb: string; perLevel: string; build: number[]; upkeep: number }
 /** `build[n]` is the base price of going from level n to n + 1; `upkeep` is the yearly cost of each level. Both are multiplied by `scaleOf`. */
 export const FACILITIES: Record<FacilityKey, FacilityInfo> = {
-  training: { key: 'training', name: 'Training ground', icon: '🏋️', blurb: 'Your coach works your players harder, and you can run more training camps each year.', perLevel: '+10% coaching speed, +1 camp a year', build: [60, 120, 220, 380, 600], upkeep: 3 },
-  medical: { key: 'medical', name: 'Medical centre', icon: '🏥', blurb: 'Fewer injuries across the whole squad, and extra physios at levels 2 and 4.', perLevel: '8% of injuries never happen', build: [60, 120, 220, 380, 600], upkeep: 3 },
-  academy: { key: 'academy', name: 'Youth academy', icon: '🎓', blurb: 'At the turn of the year it sets aside young talents for you at a discount, and your scouting trips find better ones.', perLevel: '+1 private prospect a year, better scouting', build: [50, 100, 180, 320, 520], upkeep: 3 },
-  stadium: { key: 'stadium', name: 'Stadium', icon: '🏟️', blurb: 'Pure pride: a bigger ground with your name on it. It does not change a single result.', perLevel: 'Prestige only', build: [80, 160, 300, 520, 800], upkeep: 4 },
+  training: { key: 'training', name: 'Training ground', icon: '🏋️', blurb: 'Your coach works your players harder, and you can run more training camps each year.', perLevel: '+10% coaching speed, +1 camp a year', build: [60, 120, 220, 380, 600, 700, 820, 910, 970, 1010], upkeep: 3 },
+  medical: { key: 'medical', name: 'Medical centre', icon: '🏥', blurb: 'Fewer injuries across the whole squad, and extra physios at levels 2 and 4.', perLevel: '8% of injuries never happen', build: [60, 120, 220, 380, 600, 700, 820, 910, 970, 1010], upkeep: 3 },
+  academy: { key: 'academy', name: 'Youth academy', icon: '🎓', blurb: 'At the turn of the year it sets aside young talents for you at a discount, and your scouting trips find better ones.', perLevel: '+1 private prospect a year, better scouting', build: [50, 100, 180, 320, 520, 610, 710, 790, 840, 880], upkeep: 3 },
+  stadium: { key: 'stadium', name: 'Stadium', icon: '🏟️', blurb: 'Pure pride: a bigger ground with your name on it. It does not change a single result.', perLevel: 'Prestige only', build: [80, 160, 300, 520, 800, 900, 980, 1040, 1080, 1110], upkeep: 4 },
+  mentor: { key: 'mentor', name: "Manager's Office", icon: '🤝', blurb: 'One player from your squad gets your personal attention: he learns much faster, in matches and at training. Starts built, at level 1, for free.', perLevel: `Chosen player grows up to ${(1 + MENTOR_BOOST_STEP * MAX_LEVEL).toFixed(1)}x faster at level ${MAX_LEVEL}`, build: [0, 120, 220, 380, 600, 700, 820, 910, 970, 1010], upkeep: 3 },
 }
 
 export const SCALE_BASE = 84
@@ -46,7 +48,7 @@ export const buildCost = (key: FacilityKey, level: number, scale: number): numbe
 /** What the club costs to run for a year: each facility level, the coach you hired, and the statues' cleaning (nothing: they are free). */
 export function upkeepOf(club: ClubState | undefined, scale: number): [string, number][] {
   const rows: [string, number][] = []
-  for (const k of FACILITY_KEYS) { const l = levelOf(club, k); if (l > 0) rows.push([`${FACILITIES[k].name} (level ${l})`, Math.round(l * FACILITIES[k].upkeep * scale)]) }
+  for (const k of FACILITY_KEYS) { const l = levelOf(club, k); const free = k === 'mentor' ? 1 : 0; if (l > free) rows.push([`${FACILITIES[k].name} (level ${l})`, Math.round(l * FACILITIES[k].upkeep * scale)]) }
   const coach = club?.coach ? COACH_BY_ID.get(club.coach) : undefined
   if (coach) rows.push([`Coach ${coach.name}`, coachWage(coach.skill, scale)])
   return rows
@@ -90,6 +92,19 @@ export function upgradeFacility(season: Season, key: FacilityKey, scale: number)
   if (key === 'stadium' && perkSum(season, 'noStadium') > 0) return deny(season, 'Moneyball: you chose not to build a stadium.')
   const out = charge(season, buildCost(key, level, scale), (c) => ({ ...c, levels: { ...c.levels, [key]: level + 1 } }))
   return out.error ? out : { ...out, message: `${FACILITIES[key].name} is now level ${level + 1}.` }
+}
+
+/** The price to move the Manager's Office to a different player: free the very first time, since you are not changing anything yet. */
+export const MENTOR_SWITCH_PRICE = 150
+export const mentorSwitchCost = (season: Pick<Season, 'market'>, scale: number): number => (clubOf(season).mentorPlayerId ? money(MENTOR_SWITCH_PRICE, scale) : 0)
+
+/** Picks (or moves) the player the Manager's Office favours. The first pick is free; moving it to someone else costs coins, paid at once. */
+export function setMentor(season: Season, playerId: string, playerName: string, scale: number): Result {
+  const club = clubOf(season)
+  if (club.mentorPlayerId === playerId) return deny(season, `${playerName} is already the one you mentor.`)
+  const cost = mentorSwitchCost(season, scale)
+  const out = charge(season, cost, (c) => ({ ...c, mentorPlayerId: playerId }))
+  return out.error ? out : { ...out, message: cost ? `You now mentor ${playerName} (${cost} coins).` : `You now mentor ${playerName}.` }
 }
 
 // ---- Staff --------------------------------------------------------------------------------------------------------
@@ -316,7 +331,8 @@ export function quickNudge(season: Season, tick: number): Nudge | null {
 export function nudgeFor(season: Season, purse: number, scale: number, month: number): Nudge | null {
   const club = clubOf(season)
   const unused: Nudge[] = []
-  if (FACILITY_KEYS.every((k) => levelOf(club, k) === 0)) unused.push({ key: 'facility', icon: '🏗️', text: 'You have not built anything yet. A training ground or a medical centre pays back every season.' })
+  if (FACILITY_KEYS.filter((k) => k !== 'mentor').every((k) => levelOf(club, k) === 0)) unused.push({ key: 'facility', icon: '🏗️', text: 'You have not built anything yet. A training ground or a medical centre pays back every season.' })
+  if (!club.mentorPlayerId) unused.push({ key: 'mentor', icon: '🤝', text: "The Manager's Office is free and ready: pick one player from your squad and he will learn much faster." })
   if (!club.year || club.year < season.year) unused.push({ key: 'camp', icon: '🏋️', text: 'A training camp can lift one player a few points. Pick your best young player.' })
   if (!(club.scouts && club.year === season.year)) unused.push({ key: 'scout', icon: '🔭', text: 'Send the scouts out: they may find a prodigy at half price.' })
   if (boostBought(club, season.year) === 0) unused.push({ key: 'boost', icon: '⚡', text: 'A boost token makes the whole team 50% better for one match. Save one for a final.' })

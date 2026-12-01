@@ -9,7 +9,7 @@ import { boostSummary } from '../season/boost'
 import { projectedBill, seasonScore } from '../season/careers'
 import {
   ACADEMY_SHARE, boostBought, BOOSTS_PER_YEAR, boostPrice, buildCost, buildStatue, buyBoost, buyWildcard, campFor, CAMP_ODDS, campOdds, campPrice, campsAllowed, clubOf, coachFee, coachWage,
-  FACILITIES, FACILITY_KEYS, freeCoaches, goldenTicket, hireCoach, levelOf, MAX_LEVEL, scaleOf, scoutOdds, scoutPrice, scoutTrip, SCOUTS_PER_YEAR, statuePrice, ticketPrice, TICKET_ODDS,
+  FACILITIES, FACILITY_KEYS, freeCoaches, goldenTicket, hireCoach, levelOf, MAX_LEVEL, mentorSwitchCost, scaleOf, scoutOdds, scoutPrice, scoutTrip, SCOUTS_PER_YEAR, setMentor, statuePrice, ticketPrice, TICKET_ODDS,
   TICKET_PITY, TICKETS_PER_YEAR, upgradeFacility, upkeepOf, wildcardOffer, WILDCARD_SHARE, physioSlots, type FacilityKey, type Result,
 } from '../season/club'
 import { openWindow, playerIndex, potentialOf, SQUAD_CAP } from '../season/market'
@@ -167,6 +167,7 @@ export function ClubPage() {
                   {lv >= MAX_LEVEL ? 'Maxed' : `Build · ${cost}`}
                 </button>
               </div>
+              {k === 'mentor' && <MentorPicker season={season} index={index} squad={squad} scale={bScale} purse={purse} run={run} />}
             </div>
           )
         })}
@@ -258,6 +259,27 @@ export function ClubPage() {
       </Section>
 
       <p className="mt-4 px-1 text-[11px] leading-snug text-slate-500">Your wage bill is about {Math.round(bill)} coins, so prices are ×{scale.toFixed(2)}. Academy prospects cost {Math.round(ACADEMY_SHARE * 100)}% of their price. {upkeep.length > 0 && <>Yearly costs: {upkeep.map(([n, v]) => `${n} ${v}`).join(', ')}.</>}</p>
+    </div>
+  )
+}
+
+function MentorPicker({ season, index, squad, scale, purse, run }: { season: Season; index: Map<string, Player>; squad: Player[]; scale: number; purse: number; run: (text: string, fn: (s: Season) => Result) => void }) {
+  const club = clubOf(season)
+  const current = club.mentorPlayerId
+  const [id, setId] = useState(current ?? '')
+  const p = squad.find((x) => x.id === id)
+  const cost = mentorSwitchCost(season, scale)
+  const currentName = current ? index.get(current)?.name ?? 'someone' : null
+  return (
+    <div className="mt-2 border-t border-line/50 pt-2">
+      <div className="text-[11px] text-slate-400">{currentName ? <>Mentoring <b className="text-white">{currentName}</b> right now.</> : 'Nobody is mentored yet — the first pick is free.'}</div>
+      <div className="mt-1.5 flex items-center gap-2">
+        <Dropdown label="Who to mentor" value={id} onChange={setId} placeholder="Pick a player…" options={squad.map((x) => ({ value: x.id, label: x.name, hint: String(overall(x)) }))} />
+        <button disabled={!p || p.id === current || purse < cost} className={btn}
+          onClick={() => p && run(cost ? `Mentor ${p.name} instead of ${currentName}, for ${cost} coins?` : `Mentor ${p.name}?`, (s) => setMentor(s, p.id, p.name, scale))}>
+          {current ? `Switch${cost ? ` · ${cost}` : ''}` : 'Pick · free'}
+        </button>
+      </div>
     </div>
   )
 }

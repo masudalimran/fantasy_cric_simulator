@@ -2,7 +2,8 @@ import { perkSum } from './perkNums'
 import type { ClubState, Season } from './types'
 
 /** What the club's buildings do for the rest of the game. Kept apart from `club.ts` so coaching and injuries can read it without a circular import. */
-export const levelOf = (club: ClubState | undefined, key: 'training' | 'medical' | 'academy' | 'stadium'): number => club?.levels?.[key] ?? 0
+export const levelOf = (club: ClubState | undefined, key: 'training' | 'medical' | 'academy' | 'stadium' | 'mentor'): number =>
+  key === 'mentor' ? (club?.levels?.mentor ?? 1) : (club?.levels?.[key] ?? 0)
 
 /** How much faster your coach's training works: 10% per level of training ground (other teams: 1). */
 export const trainingMult = (season: Pick<Season, 'market' | 'myTeamId'>, teamId: string): number => (teamId === season.myTeamId ? 1 + 0.1 * levelOf(season.market?.club, 'training') : 1)

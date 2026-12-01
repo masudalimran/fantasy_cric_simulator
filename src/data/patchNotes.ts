@@ -28,6 +28,29 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-tree-grows',
+    date: '2026-12-01',
+    title: 'The passive tree grows',
+    tagline: 'Twice the nodes, twice the points, and real playstyles to build towards.',
+    color: '#a78bfa',
+    items: [
+      { icon: '🌳', title: 'Twice as deep', text: "Every one of the ten ladders now has 18 perks instead of 9, so a build can really commit to one identity: a spin-twin attack, a battery of quicks, a flat-track-bully opening pair, and more. You also earn twice the points as you level up (132 at level 60, not 66).", to: '/tree', needsCareer: true },
+      { icon: '🆓', title: 'A free reset, this once', text: "Because the tree changed shape, any perks you had already taken no longer line up with what is there now. They have been reset for free so you can build again — look for a popup explaining it the next time you open that career." },
+    ],
+  },
+  {
+    id: '2026-12-manager-office',
+    date: '2026-12-01',
+    title: "The Manager's Office",
+    tagline: 'One screen instead of three, a stat between overs, and a new way to grow your favourite player.',
+    color: '#f59e0b',
+    items: [
+      { icon: '🤝', title: "The Manager's Office", text: "A new building: pick one player from your squad for your personal attention, and he learns much faster, in matches and at training. It starts already built, free, at level 1; every building (including this one) can now be levelled all the way up to 10.", to: '/career/club', needsCareer: true },
+      { icon: '🎬', title: 'Busy balls, one screen', text: "A six that brings up a fifty, a wicket that is also a hat-trick, a review that decides an lbw, a wide that runs away for four: these used to play as two or three screens back to back. Now the one worth watching stays on screen and the other shows up as a small badge, so a big ball tells one story instead of several." },
+      { icon: '📊', title: 'A stat between overs', text: "The Stats page is still there whenever you want the full picture, but now a quiet over flashes one interesting number too — a strike rate, an economy, how a partnership or a chase is going — so the numbers find you without a trip to another page. It never repeats the same kind of stat within ten overs." },
+    ],
+  },
+  {
     id: '2026-11-fine-tuning',
     date: '2026-11-04',
     title: 'Fine-tuning',

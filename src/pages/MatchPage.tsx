@@ -38,6 +38,8 @@ import { callName } from '../components/match/format'
 import { deliveryOf, deliveryScreen, isPoorLength, LENGTH_WORDS } from '../engine/delivery'
 import { almostCaught } from '../components/match/almost'
 import { nearMiss } from '../components/match/nearMiss'
+import { pickOverStat } from '../components/match/overStat'
+import { clashesWithTimeout, findAbsorbed, findMergeTarget, foldMoment } from '../components/match/momentMerge'
 import { batHitsBall, clipNow, contactAt, fielderWorld, planBall, sixReach } from '../components/match/broadcast'
 import { ballSpeed } from '../engine/speed'
 import { commentary } from '../engine/commentary'
@@ -214,6 +216,7 @@ function LiveMatch({ live }: { live: LiveMatch }) {
   const lastCheer = useRef(-100)
   const lastTalk = useRef(-100)
   const lastSwing = useRef(-100) // the ball a momentum screen last played on, so they do not come one after another
+  const recentStatCats = useRef<string[]>([]) // the kinds of stat flashed between the last 10 overs, so none repeats too soon
   const matchOverRef = useRef(false) // the match has ended and its last screens are still to play
   const winShownRef = useRef(false)
   const [highlightsOpen, setHighlightsOpen] = useState(false)
@@ -320,6 +323,25 @@ function LiveMatch({ live }: { live: LiveMatch }) {
     if (m.key < 1_000_000) {
       const ball = Math.floor(m.key)
       const same = (q: Moment) => q.key < 1_000_000 && Math.floor(q.key) === ball
+      // same-ball events that belong together show as one screen (see momentMerge.ts): a newcomer that is someone else's addon
+      // folds into whatever already claims this ball and queues nothing new; a newcomer that is a base absorbs whatever is already waiting for it
+      const waitingHere: { fromCurrent: boolean; queueIndex: number; m: Moment }[] = []
+      if (current.current && same(current.current)) waitingHere.push({ fromCurrent: true, queueIndex: -1, m: current.current })
+      queue.current.forEach((q, i) => { if (same(q)) waitingHere.push({ fromCurrent: false, queueIndex: i, m: q }) })
+      const targetAt = findMergeTarget(m, waitingHere.map((w) => w.m))
+      if (targetAt != null) {
+        const target = waitingHere[targetAt]
+        const merged = foldMoment(target.m, m)
+        if (target.fromCurrent) { current.current = merged; setMoment(merged) } else { queue.current[target.queueIndex] = merged }
+        return
+      }
+      const absorbedAt = findAbsorbed(m, waitingHere.map((w) => w.m))
+      if (absorbedAt.length) {
+        for (const i of absorbedAt) m = foldMoment(m, waitingHere[i].m)
+        const dropQueueIndexes = new Set(absorbedAt.map((i) => waitingHere[i].queueIndex).filter((i) => i >= 0))
+        queue.current = queue.current.filter((_, i) => !dropQueueIndexes.has(i))
+      }
+      if (clashesWithTimeout(m, waitingHere.map((w) => w.m))) return
       const strong = (q: Moment) => WICKET_STRONG.includes(q.kind)
       const weak = (q: Moment) => WICKET_WEAK.includes(q.kind) && !(q.kind === 'phantomcast' && q.phantomCast?.what === 'six')
       if (strong(m)) {
@@ -744,6 +766,25 @@ function LiveMatch({ live }: { live: LiveMatch }) {
           const teamMark = Math.floor(lastEv.score.runs / 50) * 50
           const teamBanner = teamMark >= 100 && lastEv.score.runs - lastEv.total < teamMark
           if (!teamBanner && (overRuns >= 12 || overWkts >= 2)) later(() => showNote({ small: true, key: lastEv.seq + 0.2, tone: overWkts >= 2 ? 'wicket' : overRuns >= 18 ? 'six' : 'four', title: `Over ${done}: ${overRuns} ${overRuns === 1 ? 'run' : 'runs'}`, sub: `${match.player(lastEv.bowlerId).name}${overWkts ? ` · ${overWkts} ${overWkts === 1 ? 'wicket' : 'wickets'}` : ''}` }))
+          // a quiet over: flash one relevant stat instead (never the same kind twice in the last 10 overs), so the numbers are seen without a trip to the Stats page
+          else if (getAnimPrefs().charts) {
+            const strikerLine = innE.batters.find((b) => b.id === innE.strikerId)
+            const nonStrikerLine = innE.batters.find((b) => b.id === innE.nonStrikerId)
+            const bowlerLine = innE.bowlers.get(lastEv.bowlerId)
+            const pt = partnershipAt(innE.log, lastEv)
+            const stat = pickOverStat({
+              striker: match.player(innE.strikerId), strikerRuns: strikerLine?.runs ?? 0, strikerBalls: strikerLine?.balls ?? 0,
+              nonStriker: match.player(innE.nonStrikerId), nonStrikerRuns: nonStrikerLine?.runs ?? 0, nonStrikerBalls: nonStrikerLine?.balls ?? 0,
+              bowler: match.player(lastEv.bowlerId), bowlerRuns: bowlerLine?.runs ?? 0, bowlerBalls: bowlerLine?.legalBalls ?? 0,
+              partnershipRuns: pt.runs, partnershipBalls: pt.balls,
+              need: innE.target != null ? innE.target - lastEv.score.runs : null, ballsLeft: innE.target != null ? FORMATS[match.format].overs * 6 - lastEv.score.legalBalls : 0,
+              careerStats: seasonStats,
+            }, recentStatCats.current)
+            if (stat) {
+              recentStatCats.current = [...recentStatCats.current, stat.cat].slice(-10)
+              later(() => showNote({ small: true, key: lastEv.seq + 0.25, tone: 'stat', title: stat.title, sub: stat.sub }))
+            }
+          }
         }
       }
       // the strategic timeout: a TV screen for 30 seconds at set points in each innings (after the over is complete and nothing else is on)
