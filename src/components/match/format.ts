@@ -47,6 +47,45 @@ export function battingBreakdown(log: BallEvent[], playerId: string): BattingBre
   return out
 }
 
+export interface BowlingBreakdown {
+  balls: number
+  dots: number
+  ones: number
+  twos: number
+  threes: number
+  fours: number
+  sixes: number
+  wides: number
+  noballs: number
+  /** An edge off his bowling that still went for runs or a boundary. */
+  edges: number
+  /** A ball that beat the bat outright (not counting one that also took the stumps). */
+  beaten: number
+  /** Wickets credited to him, by kind. */
+  wickets: Partial<Record<import('../../engine/types').DismissalKind, number>>
+}
+
+/** Every ball he bowled this innings, broken down the same way as a batsman's — everything the engine already tracks or can work out from the ball itself. */
+export function bowlingBreakdown(log: BallEvent[], bowlerId: string): BowlingBreakdown {
+  const bowled = log.filter((ev) => ev.bowlerId === bowlerId)
+  const counted = bowled.filter((ev) => ev.extraType !== 'wide')
+  const out: BowlingBreakdown = { balls: counted.length, dots: 0, ones: 0, twos: 0, threes: 0, fours: 0, sixes: 0, wides: 0, noballs: 0, edges: 0, beaten: 0, wickets: {} }
+  for (const ev of bowled) {
+    if (ev.extraType === 'wide') { out.wides++; continue }
+    if (ev.extraType === 'noball') out.noballs++
+    if (ev.runsBat === 0) out.dots++
+    else if (ev.runsBat === 1) out.ones++
+    else if (ev.runsBat === 2) out.twos++
+    else if (ev.runsBat === 3) out.threes++
+    else if (ev.runsBat === 4) out.fours++
+    else if (ev.runsBat === 6) out.sixes++
+    if (edgeOf(ev)) out.edges++
+    else if (beatenDot(ev)) out.beaten++
+    if (ev.wicket?.bowlerId === bowlerId) out.wickets[ev.wicket.kind] = (out.wickets[ev.wicket.kind] ?? 0) + 1
+  }
+  return out
+}
+
 export function dismissalText(m: Match, b: BatterLine, inn: Innings): string {
   const d = b.dismissal
   if (!d) return inn.done || m.isOver ? 'not out' : b.id === inn.strikerId || b.id === inn.nonStrikerId ? 'batting' : 'not out'

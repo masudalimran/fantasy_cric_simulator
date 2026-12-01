@@ -106,15 +106,15 @@ export function runMix(inn: Innings): RunMix[] {
 
 // ---- Wagon wheel ---------------------------------------------------------------
 
-export interface WagonShot { seq: number; batterId: string; runs: number; angle: number; deg: number; sector: number }
+export interface WagonShot { seq: number; batterId: string; bowlerId: string; runs: number; angle: number; deg: number; sector: number }
 
-export function wagonShots(inn: Innings, isLeftHanded: (id: string) => boolean): WagonShot[] {
-  return inn.log
+export function wagonShots(log: BallEvent[], isLeftHanded: (id: string) => boolean): WagonShot[] {
+  return log
     .filter((e: BallEvent) => e.runsBat > 0)
     .map((e) => {
       const angle = eventAngle(e)
       const deg = degreesFromStraight(angle, isLeftHanded(e.strikerId))
-      return { seq: e.seq, batterId: e.strikerId, runs: e.runsBat, angle, deg, sector: sectorIndex(deg) }
+      return { seq: e.seq, batterId: e.strikerId, bowlerId: e.bowlerId, runs: e.runsBat, angle, deg, sector: sectorIndex(deg) }
     })
 }
 

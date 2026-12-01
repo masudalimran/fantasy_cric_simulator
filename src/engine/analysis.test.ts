@@ -51,8 +51,8 @@ describe('match analysis', () => {
 
   it('draws a wagon wheel from every scoring shot, mirrored for left-handers', () => {
     const inn = games[0].innings[0]
-    const right = wagonShots(inn, () => false)
-    const left = wagonShots(inn, () => true)
+    const right = wagonShots(inn.log, () => false)
+    const left = wagonShots(inn.log, () => true)
     expect(right.length).toBe(inn.log.filter((e) => e.runsBat > 0).length)
     expect(sectorRuns(right).reduce((a, b) => a + b, 0)).toBe(right.reduce((s, x) => s + x.runs, 0))
     right.forEach((s, i) => expect(left[i].deg).toBeCloseTo(-s.deg, 6))

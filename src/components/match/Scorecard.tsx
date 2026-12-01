@@ -2,19 +2,22 @@ import { useState } from 'react'
 import { REVIEWS_PER_INNINGS } from '../../engine/drs'
 import { ballSpeed } from '../../engine/speed'
 import type { Match } from '../../engine/match'
-import type { BatterLine } from '../../engine/types'
+import type { BatterLine, BowlerLine } from '../../engine/types'
 import { Sheet } from '../Sheet'
 import { accentOf } from '../ui'
 import { TeamLogo } from '../season/Details'
-import { ScoringMixChart, CloseCallsChart } from './BattingCharts'
+import { ScoringMixChart, CloseCallsChart, BallByBallChart, BattingWagonChart } from './BattingCharts'
+import { ConcededMixChart, BowlingCloseCallsChart, BowlingBallByBallChart, BowlingWagonChart } from './BowlingCharts'
 import { ChartCarousel } from './ChartCarousel'
 import { ClickAvatar } from './PlayerCard'
 import { useInningsPick } from './InningsPicker'
 import { inningsName } from './TestScoreboard'
-import { battingBreakdown, dismissalText, economy, oversText, runRate, strikeRate } from './format'
+import { battingBreakdown, bowlingBreakdown, dismissalText, economy, oversText, runRate, strikeRate } from './format'
+
+const WICKET_LABEL: Record<string, string> = { bowled: 'Bowled', caught: 'Caught', 'caught and bowled': 'Caught & bowled', lbw: 'LBW', stumped: 'Stumped', 'hit wicket': 'Hit wicket' }
 
 /** How a batsman's runs and balls faced broke down this innings — everything the ball-by-ball log already carries. */
-function BattingDetailsSheet({ b, name, log, onClose }: { b: BatterLine; name: string; log: Match['innings'][number]['log']; onClose: () => void }) {
+function BattingDetailsSheet({ b, name, lefty, log, onClose }: { b: BatterLine; name: string; lefty: boolean; log: Match['innings'][number]['log']; onClose: () => void }) {
   const d = battingBreakdown(log, b.id)
   const row = (label: string, n: number) => (
     <tr className="border-t border-line/60"><td className="px-3 py-1.5 text-slate-300">{label}</td><td className="px-3 py-1.5 text-right font-semibold tabular-nums text-white">{n}</td></tr>
@@ -27,6 +30,8 @@ function BattingDetailsSheet({ b, name, log, onClose }: { b: BatterLine; name: s
         {d.balls > 0 && (
           <ChartCarousel>
             <ScoringMixChart d={d} />
+            <BattingWagonChart log={log} playerId={b.id} lefty={lefty} />
+            <BallByBallChart log={log} playerId={b.id} />
             <CloseCallsChart d={d} />
           </ChartCarousel>
         )}
@@ -50,6 +55,48 @@ function BattingDetailsSheet({ b, name, log, onClose }: { b: BatterLine; name: s
   )
 }
 
+/** How a bowler's spell broke down this innings, the same way as a batsman's. */
+function BowlingDetailsSheet({ b, name, leftOf, log, onClose }: { b: BowlerLine; name: string; leftOf: (id: string) => boolean; log: Match['innings'][number]['log']; onClose: () => void }) {
+  const d = bowlingBreakdown(log, b.id)
+  const row = (label: string, n: number) => (
+    <tr className="border-t border-line/60"><td className="px-3 py-1.5 text-slate-300">{label}</td><td className="px-3 py-1.5 text-right font-semibold tabular-nums text-white">{n}</td></tr>
+  )
+  const wicketRows = Object.entries(d.wickets)
+  return (
+    <Sheet label={`${name}'s spell`} onClose={onClose} size="sm">
+      <div className="p-4">
+        <div className="mb-1 text-lg font-bold text-white">{name}</div>
+        <div className="mb-3 text-xs text-slate-400">{oversText(b.legalBalls)} overs, {b.runs} runs, {b.wickets} wicket{b.wickets === 1 ? '' : 's'} · economy {economy(b)}</div>
+        {d.balls > 0 && (
+          <ChartCarousel>
+            <ConcededMixChart d={d} />
+            <BowlingWagonChart log={log} playerId={b.id} leftOf={leftOf} />
+            <BowlingBallByBallChart log={log} playerId={b.id} />
+            <BowlingCloseCallsChart d={d} />
+          </ChartCarousel>
+        )}
+        <table className="w-full text-sm">
+          <tbody>
+            {row('Dot balls', d.dots)}
+            {row('Singles (1s) conceded', d.ones)}
+            {row('Twos conceded', d.twos)}
+            {row('Threes conceded', d.threes)}
+            {row('Fours conceded', d.fours)}
+            {row('Sixes conceded', d.sixes)}
+            <tr className="border-t border-line/60"><td className="px-3 py-1.5 text-slate-300">Boundaries conceded (4s + 6s)</td><td className="px-3 py-1.5 text-right font-semibold tabular-nums text-white">{d.fours + d.sixes}</td></tr>
+            {row('Wides', d.wides)}
+            {row('No-balls', d.noballs)}
+            {row('Edges that beat the field', d.edges)}
+            {row('Played and missed', d.beaten)}
+            {wicketRows.map(([kind, n]) => row(WICKET_LABEL[kind] ?? kind, n ?? 0))}
+          </tbody>
+        </table>
+        <button onClick={onClose} className="mt-4 w-full cursor-pointer rounded-lg border border-line py-2 text-sm font-semibold text-slate-300 hover:text-white">Close</button>
+      </div>
+    </Sheet>
+  )
+}
+
 export function Scorecard({ match }: { match: Match }) {
   // Opens on the innings in play, and moves on to the next one by itself until you choose otherwise
   const [idx, setTab] = useInningsPick(match)
@@ -61,7 +108,10 @@ export function Scorecard({ match }: { match: Match }) {
   const live = idx === match.innings.length - 1 && !match.isOver && !inn.done
   const yetToBat = bat.xi.filter((p) => !inn.batters.some((b) => b.id === p.id))
   const th = 'px-2 py-1.5 text-right font-medium'
+  const thSecondary = `${th} hidden sm:table-cell`
   const [details, setDetails] = useState<BatterLine | null>(null)
+  const [bowlDetails, setBowlDetails] = useState<BowlerLine | null>(null)
+  const leftOf = (id: string) => match.player(id).hand === 'L'
 
   return (
     <div>
@@ -187,7 +237,7 @@ export function Scorecard({ match }: { match: Match }) {
       <div className="mt-5 overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-[11px] uppercase tracking-wider text-slate-500">
-            <tr><th className="px-2 py-1.5 text-left font-medium" style={{ color: accentOf(bowl.team) }}>{bowl.team.name} bowling</th><th className={th}>O</th><th className={th}>M</th><th className={th}>R</th><th className={th}>W</th><th className={th}>Econ</th><th className={th}>Top km/h</th></tr>
+            <tr><th className="px-2 py-1.5 text-left font-medium" style={{ color: accentOf(bowl.team) }}>{bowl.team.name} bowling</th><th className={th}>O</th><th className={thSecondary}>M</th><th className={th}>R</th><th className={th}>W</th><th className={thSecondary}>Econ</th><th className={thSecondary}>Top km/h</th><th className={th}></th></tr>
           </thead>
           <tbody>
             {[...inn.bowlers.values()].map((b) => {
@@ -201,18 +251,27 @@ export function Scorecard({ match }: { match: Match }) {
                   </span>
                 </td>
                 <td className="px-2 text-right tabular-nums text-slate-300">{oversText(b.legalBalls)}</td>
-                <td className="px-2 text-right tabular-nums text-slate-300">{b.maidens}</td>
+                <td className="hidden px-2 text-right tabular-nums text-slate-300 sm:table-cell">{b.maidens}</td>
                 <td className="px-2 text-right tabular-nums text-slate-300">{b.runs}</td>
                 <td className="px-2 text-right font-semibold tabular-nums text-white">{b.wickets}</td>
-                <td className="px-2 text-right tabular-nums text-slate-400">{economy(b)}</td>
-                <td className="px-2 text-right tabular-nums text-sky-300">{inn.log.some((e) => e.bowlerId === b.id) ? Math.max(...inn.log.filter((e) => e.bowlerId === b.id).map((e) => ballSpeed(e, match.player(b.id)))) : '-'}</td>
+                <td className="hidden px-2 text-right tabular-nums text-slate-400 sm:table-cell">{economy(b)}</td>
+                <td className="hidden px-2 text-right tabular-nums text-sky-300 sm:table-cell">{inn.log.some((e) => e.bowlerId === b.id) ? Math.max(...inn.log.filter((e) => e.bowlerId === b.id).map((e) => ballSpeed(e, match.player(b.id)))) : '-'}</td>
+                <td className="px-1 text-right">
+                  <button
+                    onClick={() => setBowlDetails(b)} title="How his spell broke down" aria-label="How his spell broke down"
+                    className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-sm text-slate-500 hover:bg-white/10 hover:text-white"
+                  >
+                    📊
+                  </button>
+                </td>
               </tr>
               )
             })}
           </tbody>
         </table>
       </div>
-      {details && <BattingDetailsSheet key={details.id} b={details} name={match.player(details.id).name} log={inn.log} onClose={() => setDetails(null)} />}
+      {details && <BattingDetailsSheet key={details.id} b={details} name={match.player(details.id).name} lefty={match.player(details.id).hand === 'L'} log={inn.log} onClose={() => setDetails(null)} />}
+      {bowlDetails && <BowlingDetailsSheet key={bowlDetails.id} b={bowlDetails} name={match.player(bowlDetails.id).name} leftOf={leftOf} log={inn.log} onClose={() => setBowlDetails(null)} />}
     </div>
   )
 }

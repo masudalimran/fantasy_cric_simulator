@@ -28,6 +28,19 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    id: '2026-12-bowler-breakdown-and-dragon-fix',
+    date: '2026-12-01',
+    title: "A bowler's own breakdown, more charts, and a dragon ball fix",
+    tagline: 'Bowlers get the same ball-by-ball breakdown as batsmen now, with their own charts, and dragon balls finally vary in speed.',
+    color: '#38bdf8',
+    items: [
+      { icon: '📊', title: "A bowler's own breakdown", text: "The scorecard's bowling table now has the same 📊 button as batting: his runs conceded (by 1s, 2s, 3s, 4s, 6s), wides and no-balls bowled, edges and plays-and-misses, and wickets by kind." },
+      { icon: '📈', title: 'Two more charts for everyone', text: "Both breakdown cards now carry a wagon wheel (his own shots, or everyone who scored off this bowler) and a ball-by-ball chart showing the shape of the whole innings, alongside the mix and close-calls charts. Numbers now sit on top of every bar." },
+      { icon: '📱', title: 'A tidier bowling table on phones', text: 'Maidens, economy and top speed now fold away on a narrow screen (still there in the breakdown card), so the table fits without a tight horizontal scroll.' },
+      { icon: '🐉', title: 'Fixed: every dragon ball was the same speed', text: "A dragon ball's speed was worked out from its position in the match alone, which never changes — so in practice, every dragon ball bowled, in every match, came out at exactly 181 km/h. It now also depends on the score at that point, so dragon balls genuinely vary across 160-210 km/h." },
+    ],
+  },
+  {
     id: '2026-12-ball-breakdown-charts',
     date: '2026-12-01',
     title: 'Charts inside the ball-by-ball breakdown',
