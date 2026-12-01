@@ -286,16 +286,24 @@ export const useStore = create<State>()(
         }),
       // Lets anyone paste an image for any team's player — the one field a non-owned team may change. The patched
       // team is built from its current resolved state, so nothing else about that team can ever be touched.
+      // A player who has ever moved through the market keeps a separate, frozen copy of himself in that career's
+      // `market.players` (so his season-by-season stats stay stable) — that copy outranks the team roster wherever
+      // a career is open (`withSquad` in season/progression.ts), so it needs the same fix or the image never shows
+      // there. Every session's current season, its finished-year history, and a match in progress get it too.
       setPlayerImage: (teamId, playerId, imageUrl) =>
         set((s) => {
           const current = resolveTeams(s.customTeams, s.overrides, legacyIdsOf(s.sessions)).find((t) => t.id === teamId)
           if (!current) return s
           const team: Team = { ...current, players: current.players.map((p) => (p.id === playerId ? { ...p, imageUrl } : p)) }
-          if (!team.isCustom) return { overrides: { ...s.overrides, [team.id]: team } }
+          const patchSeason = (season: Season): Season =>
+            season.market?.players[playerId] ? { ...season, market: { ...season.market, players: { ...season.market.players, [playerId]: { ...season.market.players[playerId], imageUrl } } } } : season
+          const patchSquad = (t: Team): Team => (t.players.some((p) => p.id === playerId) ? { ...t, players: t.players.map((p) => (p.id === playerId ? { ...p, imageUrl } : p)) } : t)
           return {
-            customTeams: s.customTeams.some((t) => t.id === team.id)
-              ? s.customTeams.map((t) => (t.id === team.id ? team : t))
-              : [...s.customTeams, team],
+            ...(team.isCustom
+              ? { customTeams: s.customTeams.some((t) => t.id === team.id) ? s.customTeams.map((t) => (t.id === team.id ? team : t)) : [...s.customTeams, team] }
+              : { overrides: { ...s.overrides, [team.id]: team } }),
+            sessions: s.sessions.map((sess) => ({ ...sess, season: patchSeason(sess.season), history: sess.history?.map(patchSeason) })),
+            liveMatch: s.liveMatch ? { ...s.liveMatch, teamA: patchSquad(s.liveMatch.teamA), teamB: patchSquad(s.liveMatch.teamB) } : s.liveMatch,
           }
         }),
       deleteCustomTeam: (id) => set((s) => ({ customTeams: s.customTeams.filter((t) => t.id !== id) })),

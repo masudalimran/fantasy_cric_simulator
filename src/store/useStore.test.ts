@@ -58,6 +58,22 @@ describe('team store', () => {
     useStore.getState().setPlayerImage(t.id, target.id, 'https://example.com/mine.png')
     expect(useStore.getState().customTeams[0].players.find((p) => p.id === target.id)?.imageUrl).toBe('https://example.com/mine.png')
   })
+
+  it('also fixes a player who has moved through the market, whose frozen copy there would otherwise win out', () => {
+    // a player who has ever passed through the market (signed, released, transferred) keeps a separate, frozen
+    // copy of himself in market.players, which `withSquad` prefers over the team roster whenever a career is open
+    const base = BUILT_IN_TEAMS[2]
+    const target = base.players[3]
+    const id = useStore.getState().createSession({ name: 'Market test', year: 2026, teams: BUILT_IN_TEAMS, seed: 1, myTeamId: base.id, difficulty: 'normal' })
+    useStore.getState().updateSeason((s) => ({ ...s, market: { ...s.market!, players: { ...s.market!.players, [target.id]: { ...target, imageUrl: undefined } } } }))
+
+    useStore.getState().setPlayerImage(base.id, target.id, 'https://example.com/market.png')
+
+    const session = useStore.getState().sessions.find((x) => x.id === id)!
+    expect(session.season.market?.players[target.id]?.imageUrl).toBe('https://example.com/market.png')
+    const resolved = resolveTeams(useStore.getState().customTeams, useStore.getState().overrides).find((t) => t.id === base.id)!
+    expect(resolved.players.find((p) => p.id === target.id)?.imageUrl).toBe('https://example.com/market.png')
+  })
 })
 
 describe('looking back at finished years', () => {
