@@ -26,7 +26,8 @@ function Step({ n, title, children, hint }: { n: number; title: string; hint?: s
 }
 
 export function NewSessionPage() {
-  const teams = useTeams()
+  // story teams grown for another career aren't offered as a starting pick for a brand-new one
+  const teams = useTeams().filter((t) => !t.generatedFor)
   const sessions = useStore((s) => s.sessions)
   const createSession = useStore((s) => s.createSession)
   const navigate = useNavigate()

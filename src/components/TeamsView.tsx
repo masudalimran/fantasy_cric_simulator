@@ -52,7 +52,8 @@ function TeamCard({ team, index }: { team: Team; index: number }) {
 }
 
 export function TeamsView() {
-  const all = useTeams()
+  // story teams another career grew for itself are not part of browsing every team; they belong to the career that grew them
+  const all = useTeams().filter((t) => !t.generatedFor)
   const [params, setParams] = useSearchParams()
   const [importing, setImporting] = useState(false)
   const filter = (FILTERS.find((f) => f.id === params.get('filter'))?.id ?? 'all') as 'all' | Universe

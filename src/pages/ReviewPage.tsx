@@ -18,6 +18,7 @@ import { buildReview, winRate } from '../season/review'
 import { seasonComplete } from '../season/results'
 import { yearEnd } from '../season/careers'
 import { playerIndex } from '../season/market'
+import { buildNewTeam, NEW_TEAMS_PER_SEASON, stillGrowing } from '../season/newTeams'
 import type { PlayerChange, PlayerReview, SeasonReview } from '../season/types'
 import { selectSeason, selectSession, useStore, useTeams } from '../store/useStore'
 
@@ -80,6 +81,8 @@ export function ReviewPage() {
   const season = useStore(selectSeason)
   const session = useStore(selectSession)
   const startNext = useStore((s) => s.startNextSeason)
+  const saveTeam = useStore((s) => s.saveTeam)
+  const customTeams = useStore((s) => s.customTeams)
   const teams = useTeamMap()
   const baseTeams = useTeams()
   const navigate = useNavigate()
@@ -110,7 +113,7 @@ export function ReviewPage() {
   const sorted = [...review.players].filter((p) => p.matches > 0).sort((a, b) => b.impact - a.impact)
 
   const startNextSeason = () => {
-    const participants = season.teamIds.map((id) => teams.get(id)).filter((t): t is NonNullable<typeof t> => !!t)
+    let participants = season.teamIds.map((id) => teams.get(id)).filter((t): t is NonNullable<typeof t> => !!t)
     const seed = randomSeed()
     // everything earned in matches carries over into the new season, and young players grow towards their potential
     let shifts = season.shifts
@@ -120,6 +123,25 @@ export function ReviewPage() {
       const out = yearEnd({ season, base: index, seed })
       shifts = out.shifts
       market = out.market
+    }
+    // the world grows: a couple of brand-new anime teams join the league, for this career's first ten seasons
+    if (market && stillGrowing(customTeams, session.id)) {
+      const signedIds = new Set(Object.values(market.squads).flat())
+      const claimedIds = new Set<string>()
+      for (let i = 0; i < NEW_TEAMS_PER_SEASON; i++) {
+        const built = buildNewTeam(participants, signedIds, claimedIds, seed + i + 1, session.id)
+        if (!built) break
+        saveTeam(built.team)
+        participants = [...participants, built.team]
+        market = {
+          ...market,
+          squads: { ...market.squads, [built.team.id]: built.ids },
+          pool: market.pool.filter((id) => !built.ids.includes(id)),
+          reserve: market.reserve.filter((id) => !built.ids.includes(id)),
+          entry: { ...market.entry, ...Object.fromEntries(built.ids.map((id) => [id, season.year + 1])) },
+        }
+        for (const id of built.ids) claimedIds.add(id)
+      }
     }
     const next = generateSeason({ year: season.year + 1, teams: participants, seed, myTeamId: season.myTeamId, difficulty: season.difficulty, shifts, lineup: season.lineup, market, previousCoaches: season.coaches ?? {}, coachReport: season.coachReport, physio: season.physio })
     startNext(review, next)

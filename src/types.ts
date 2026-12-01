@@ -82,6 +82,8 @@ export interface Team {
   /** How much the computer favours each bowler for the coming match from his recent form (set when it picks the XI; never saved with a team). */
   bowlPref?: Record<string, number>
   isCustom?: boolean
+  /** The career (session id) this team was generated for, two a season for its first ten seasons (`season/newTeams.ts`). Unset for a team the owner built themselves, or a built-in team. Teams/pages that list every team for picking (new career, the global Teams page) leave these out; a career that already has one in its own `teamIds` sees it like any other. */
+  generatedFor?: string
 }
 
 export type MatchFormat = 't20' | 'odi' | 'test'
